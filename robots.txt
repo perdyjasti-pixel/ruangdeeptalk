@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ruangdeeptalk.my.id/sitemap.xml

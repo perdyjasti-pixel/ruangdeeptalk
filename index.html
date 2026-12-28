@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Ruang DeepTalk — Web Tanya Jawab &amp; Deep Talk</title>
+  <meta name="description" content="Ruang DeepTalk — web tanya jawab, curhat, dan refleksi mendalam dengan 5 pendekatan psikolog terkenal (Carl Rogers, Viktor Frankl, Carl Jung, John Bowlby, Aaron Beck). Karya Perdy.">
+  <link rel="canonical" href="https://ruangdeeptalk.my.id/">
+  <meta property="og:title" content="Ruang DeepTalk — Web Tanya Jawab &amp; Refleksi Psikologi">
+  <meta property="og:description" content="Ceritakan apa pun yang kamu alami untuk mendapat tanggapan nyata, solusi praktis, dan refleksi mendalam dengan 5 pendekatan psikolog terkenal.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://ruangdeeptalk.my.id/">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f4c430' stroke='%230e1628' stroke-width='4'/%3E%3Ctext x='16' y='21' font-family='monospace' font-weight='700' font-size='14' text-anchor='middle' fill='%230e1628'%3ERD%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Rubik:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="shell">
+    <!-- ==================== LOBI / PILIH TEMAN ==================== -->
+    <section id="lobbyScreen" class="lobi" aria-label="Lobi Ruang DeepTalk">
+      <div class="lobi-head">
+        <div class="lobi-brand">
+          <div class="logo-pixel" aria-hidden="true">RD</div>
+          <div>
+            <h1 class="lobi-title">Ruang DeepTalk</h1>
+            <p class="lobi-sub">Ruang tanya jawab &amp; refleksi psikologi</p>
+          </div>
+        </div>
+        <p class="lobi-lead">Selamat datang di Ruang DeepTalk! Siapa teman refleksimu hari ini?</p>
+        <p class="lobi-desc">Pilih salah satu dari 5 pendekatan psikolog terkenal dunia. Ceritakan apa pun yang kamu alami untuk mendapat tanggapan nyata, solusi praktis, dan refleksi mendalam.</p>
+        <div class="lobi-badge" id="lobbyProgress">
+          <span class="dot-live" aria-hidden="true"></span>
+          <span id="lobbyProgressText">5 pendekatan psikolog terkenal siap merefleksikan ceritamu</span>
+        </div>
+      </div>
+
+      <div id="lobbyCards" class="lobi-list"></div>
+
+      <div class="lobi-actions">
+        <button type="button" id="btnOpenJournalFromLobby" class="btn-outline-mint">
+          📖 Lihat Riwayat Obrolan &amp; Catatan (<span id="lobbySavedCount">0</span>)
+        </button>
+        <nav aria-label="Tautan informasi" style="display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin-top:6px;font-family:var(--font-px);font-size:12px;">
+          <a href="artikel.html" style="color:#ffe58a;text-decoration:none;">Artikel</a>
+          <a href="about.html" style="color:#ffe58a;text-decoration:none;">Tentang</a>
+          <a href="privacy.html" style="color:#ffe58a;text-decoration:none;">Privasi</a>
+          <a href="contact.html" style="color:#ffe58a;text-decoration:none;">Kontak</a>
+        </nav>
+        <p style="margin:4px 0 0;text-align:center;font-size:11px;color:#94a3b8;line-height:1.4;">Simulasi reflektif berbasis teori psikologi — bukan pengganti layanan psikolog atau psikiater klinis.</p>
+        <p style="margin:2px 0 0;text-align:center;font-size:11px;color:#94a3b8;font-family:var(--font-px);">© 2026 Perdy · Ruang DeepTalk</p>
+      </div>
+    </section>
+
+    <!-- ==================== APLIKASI / KAMAR UTAMA ==================== -->
+    <main id="roomScreen" class="app" hidden>
+      <!-- Header Papan -->
+      <header class="papan">
+        <div class="papan-left">
+          <div class="logo-pixel logo-sm" aria-hidden="true">RD</div>
+          <div class="papan-info">
+            <div class="papan-brand">Ruang DeepTalk</div>
+            <div id="roomSubtitle" class="papan-sub">Teman AI · Cinta &amp; Perasaan</div>
+          </div>
+        </div>
+        <div class="papan-right">
+          <button type="button" id="btnSoundToggle" class="btn-icon" title="Suara ketik" aria-label="Toggle suara ketik" aria-pressed="true">🔊</button>
+          <button type="button" id="btnSwitchCompanion" class="btn-gold-outline">Ganti teman</button>
+        </div>
+      </header>
+
+      <!-- Bar Progres / Status Obrolan -->
+      <div class="kuota">
+        <div class="kuota-item">
+          <span class="dot-live" id="aiStatusDot" aria-hidden="true"></span>
+          <span id="sessionCounter">Pesan obrolan: <strong>0</strong></span>
+          <span id="aiStatusPill" class="ai-pill" hidden>Asisten AI</span>
+        </div>
+        <button type="button" id="btnOpenJournal" class="kuota-link">
+          Riwayat (<span id="roomSavedCount">0</span>)
+        </button>
+      </div>
+
+      <!-- Adegan Kamar Pixel Interaktif -->
+      <section class="ruang" aria-label="Kamar interaktif">
+        <!-- Dinding & Jendela Malam -->
+        <div class="wall">
+          <!-- Bingkai Poster Miring -->
+          <button type="button" id="wallBanner" class="banner" title="Lihat riwayat obrolan">
+            <span class="banner-top">Ruang DeepTalk</span>
+            <span id="bannerCount" class="banner-bot">Siap bantu</span>
+          </button>
+
+          <!-- Jendela Malam Berbintang -->
+          <div class="window" aria-hidden="true">
+            <div class="window-stars">
+              <span class="star s1"></span>
+              <span class="star s2"></span>
+              <span class="star s3"></span>
+              <span class="star s4"></span>
+            </div>
+            <div class="window-moon"></div>
+            <div class="window-horizon"></div>
+            <div class="window-lights">
+              <span></span><span></span><span></span>
+            </div>
+            <div class="window-cross-h"></div>
+            <div class="window-cross-v"></div>
+          </div>
+
+          <!-- Lemari Riwayat / Topik -->
+          <button type="button" id="cabinetBtn" class="cabinet" aria-label="Buka riwayat obrolan">
+            <span class="cabinet-tip">ketuk untuk riwayat</span>
+            <div class="cabinet-body">
+              <span class="drawer drawer-top">CERITA</span>
+              <span class="drawer">SOLUSI</span>
+              <span class="drawer">SARAN</span>
+              <span class="drawer">CATATAN</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Lantai Karpet Pixel -->
+        <div class="floor" aria-hidden="true">
+          <div class="floor-rug"></div>
+        </div>
+
+        <!-- Meja Kayu + Lampu + Cangkir Hangat -->
+        <button type="button" id="deskLampBtn" class="desk" title="Ketuk lampu & teh hangat untuk kata tenang">
+          <div class="lamp">
+            <div class="lamp-glow"></div>
+            <div class="lamp-shade"></div>
+            <div class="lamp-stem"></div>
+            <div class="lamp-base"></div>
+          </div>
+          <div class="mug" aria-hidden="true">
+            <div class="steam"><span></span><span></span></div>
+            <div class="mug-body"></div>
+          </div>
+          <div class="desk-top"></div>
+          <div class="desk-leg-l"></div>
+          <div class="desk-leg-r"></div>
+        </button>
+
+        <!-- Karakter Teman Cerita -->
+        <div id="roomCharacterWrap" class="cs-wrap" role="button" tabindex="0" aria-label="Ketuk teman cerita untuk kartu baru">
+          <div id="roomFolderProp" class="cs-prop" hidden>💌</div>
+          <div id="roomCharacterSprite" class="cs-sprite"></div>
+          <div class="cs-shadow" aria-hidden="true"></div>
+        </div>
+
+        <!-- Kotak Dialog RPG -->
+        <div id="dialogBox" class="dialog" role="status" aria-live="polite">
+          <div id="dialogName" class="dialog-name">Naya</div>
+          <p id="dialogText" class="dialog-text"></p>
+          <span id="dialogArrow" class="dialog-arrow" aria-hidden="true">▾</span>
+        </div>
+      </section>
+
+      <!-- Area Chat, Kartu & Input Bawah -->
+      <section class="bawah">
+        <div id="chatLog" class="riwayat" aria-label="Riwayat obrolan cerita"></div>
+
+        <!-- Chip Saran Cepat -->
+        <div id="suggestionChips" class="saran" role="toolbar" aria-label="Pilihan cepat"></div>
+
+        <!-- Bar Rekaman Voice Note -->
+        <div id="vnBar" class="vn-bar" hidden role="status" aria-live="polite">
+          <div class="vn-bar-left">
+            <span class="vn-dot" aria-hidden="true"></span>
+            <span class="vn-wave" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+            <span id="vnStatusText">Merekam VN…</span>
+            <span id="vnTimer" class="vn-timer">00:00</span>
+          </div>
+          <div class="vn-bar-actions">
+            <button type="button" id="btnVnCancel" class="vn-mini-btn cancel">Batal</button>
+            <button type="button" id="btnVnStopSend" class="vn-mini-btn send">Kirim VN</button>
+          </div>
+        </div>
+
+        <!-- Form Ketik / Voice Note -->
+        <form id="chatForm" class="form-cari" autocomplete="off">
+          <input
+            id="chatInput"
+            type="text"
+            class="input-cari"
+            placeholder="Tanya, cerita, atau tekan 🎤 untuk VN..."
+            aria-label="Tulis jawaban atau pertanyaan"
+          >
+          <button type="button" id="btnVoiceNote" class="btn-vn" title="Rekam Voice Note" aria-label="Rekam Voice Note" aria-pressed="false">🎤</button>
+          <button type="submit" id="chatSubmitBtn" class="btn-kirim">Kirim</button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL RAK KARTU ==================== -->
+  <div id="deckModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="deckModalTitle">
+    <div class="modal-backdrop" data-close-modal="deckModal"></div>
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <h2 id="deckModalTitle" class="modal-title">Rak Kartu Cerita</h2>
+          <p id="deckModalSub" class="modal-sub">Pilih satu kartu untuk dibuka di dialog</p>
+        </div>
+        <button type="button" class="btn-close" data-close-modal="deckModal" aria-label="Tutup rak kartu">Tutup</button>
+      </div>
+      <div id="deckFilters" class="filter-bar"></div>
+      <div id="deckGrid" class="deck-grid"></div>
+      <div class="modal-foot">
+        <button type="button" id="btnAddCardFromDeck" class="btn-dashed-gold">+ Buat kartu pertanyaan sendiri</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL CATATAN & TERSIMPAN ==================== -->
+  <div id="journalModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="journalModalTitle">
+    <div class="modal-backdrop" data-close-modal="journalModal"></div>
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <h2 id="journalModalTitle" class="modal-title">Buku Catatan Ceritamu</h2>
+          <p class="modal-sub">Tersimpan otomatis di perangkatmu (privat)</p>
+        </div>
+        <button type="button" class="btn-close" data-close-modal="journalModal" aria-label="Tutup catatan">Tutup</button>
+      </div>
+      <div class="filter-bar" id="journalTabs">
+        <button type="button" class="chip-filter active" data-jtab="all">Semua</button>
+        <button type="button" class="chip-filter" data-jtab="answers">Jawaban (<span id="countAnswers">0</span>)</button>
+        <button type="button" class="chip-filter" data-jtab="saved">Tersimpan (<span id="countSaved">0</span>)</button>
+      </div>
+      <div id="journalList" class="journal-list"></div>
+      <div class="modal-foot modal-foot-row">
+        <button type="button" id="btnCopyRecap" class="btn-gold">Salin rekap cerita</button>
+        <button type="button" id="btnClearJournal" class="btn-ghost-danger">Hapus semua</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL MODE BERDUA ==================== -->
+  <div id="duoModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="duoModalTitle">
+    <div class="modal-backdrop" data-close-modal="duoModal"></div>
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <h2 id="duoModalTitle" class="modal-title">Mode Cerita Berdua</h2>
+          <p class="modal-sub">Gantian jawab di satu layar, lalu bandingkan ceritanya</p>
+        </div>
+        <button type="button" class="btn-close" data-close-modal="duoModal" aria-label="Tutup mode berdua">Tutup</button>
+      </div>
+      <div id="duoCardPreview" class="duo-card-box"></div>
+      <div id="duoBody" class="duo-body"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL BUAT KARTU SENDIRI ==================== -->
+  <div id="createModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
+    <div class="modal-backdrop" data-close-modal="createModal"></div>
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <h2 id="createModalTitle" class="modal-title">Buat Kartu Sendiri</h2>
+          <p class="modal-sub">Tambahkan pertanyaan spesial buat teman atau pasangan</p>
+        </div>
+        <button type="button" class="btn-close" data-close-modal="createModal" aria-label="Tutup form">Tutup</button>
+      </div>
+      <form id="createCardForm" class="create-form">
+        <label class="field-label" for="newCardTopic">Teman / Topik</label>
+        <select id="newCardTopic" class="field-input">
+          <option value="cinta">Naya — Cinta &amp; Perasaan</option>
+          <option value="mimpi">Raka — Mimpi &amp; Masa Depan</option>
+          <option value="healing">Dina — Diri Sendiri &amp; Healing</option>
+          <option value="teman">Bima — Pertemanan &amp; Keluarga</option>
+          <option value="filosofi">Senja — Cerita Random &amp; Filosofi</option>
+        </select>
+
+        <label class="field-label" for="newCardLevel">Kedalaman</label>
+        <select id="newCardLevel" class="field-input">
+          <option value="RINGAN">Ringan (hangat &amp; santai)</option>
+          <option value="DALAM">Dalam (reflektif)</option>
+          <option value="JUJUR">Jujur (buka isi hati)</option>
+          <option value="MALAM">Malam (pertanyaan jam 2 pagi)</option>
+        </select>
+
+        <label class="field-label" for="newCardQuestion">Pertanyaanmu</label>
+        <textarea id="newCardQuestion" class="field-input field-textarea" rows="3" maxlength="200" placeholder="Contoh: Kapan terakhir kali kamu merasa benar-benar dipahami?" required></textarea>
+
+        <label class="field-label" for="newCardFollow">Pertanyaan lanjutan (opsional)</label>
+        <input id="newCardFollow" type="text" class="field-input" maxlength="140" placeholder="Contoh: Apa yang mereka lakukan waktu itu?">
+
+        <button type="submit" class="btn-gold btn-full">Simpan ke Rak Kartu</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="responder.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

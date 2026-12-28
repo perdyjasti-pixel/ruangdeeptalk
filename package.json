@@ -1,0 +1,14 @@
+{
+  "name": "ruang-deeptalk",
+  "version": "1.0.0",
+  "description": "Web tanya jawab dan deep talk bergaya cerita retro pixel",
+  "author": "Perdy",
+  "license": "UNLICENSED",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
