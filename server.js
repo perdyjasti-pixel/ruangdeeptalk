@@ -200,6 +200,10 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
-server.listen(PORT, HOST, () => {
-  console.log(`Ruang DeepTalk running at http://localhost:${PORT} (AI: ${GEMINI_API_KEY ? GEMINI_MODEL : 'contextual fallback'})`);
-});
+if (require.main === module) {
+  server.listen(PORT, HOST, () => {
+    console.log(`Ruang DeepTalk running at http://localhost:${PORT} (AI: ${GEMINI_API_KEY ? GEMINI_MODEL : 'contextual fallback'})`);
+  });
+}
+
+module.exports = server;
