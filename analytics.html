@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analisis Pengunjung — Ruang DeepTalk</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f4c430' stroke='%230e1628' stroke-width='4'/%3E%3Ctext x='16' y='21' font-family='monospace' font-weight='700' font-size='14' text-anchor='middle' fill='%230e1628'%3ERD%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="pages.css">
+  <style>
+    .wrap { max-width: 920px; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .tab-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tab-btn {
+      appearance: none;
+      background: #1b2a4a;
+      color: var(--cream);
+      border: 2px solid var(--ink);
+      box-shadow: 2px 2px 0 #000;
+      padding: 6px 12px;
+      font-family: var(--font-px);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--gold);
+      color: var(--ink);
+    }
+    .tab-btn.demo.active {
+      background: #7ee2a8;
+      color: var(--ink);
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 720px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi-card {
+      background: var(--cream);
+      color: var(--ink);
+      border: 3px solid var(--ink);
+      box-shadow: 4px 4px 0 #000;
+      padding: 14px;
+    }
+    .kpi-label {
+      font-family: var(--font-px);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      text-transform: uppercase;
+    }
+    .kpi-val {
+      margin-top: 4px;
+      font-family: var(--font-px);
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--ink);
+    }
+    .kpi-sub {
+      margin-top: 4px;
+      font-size: 11px;
+      color: #475569;
+    }
+    .chart-box {
+      overflow-x: auto;
+      padding-top: 10px;
+    }
+    .bar-chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      height: 220px;
+      min-width: 100%;
+      padding: 20px 8px 28px;
+      background: #0f182c;
+      border: 3px solid var(--ink);
+      position: relative;
+    }
+    .bar-col {
+      flex: 1 1 0;
+      min-width: 24px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      position: relative;
+    }
+    .bar-val {
+      font-family: var(--font-px);
+      font-size: 10px;
+      color: var(--gold-hi);
+      margin-bottom: 4px;
+      white-space: nowrap;
+    }
+    .bar-fill {
+      width: 100%;
+      max-width: 44px;
+      min-height: 3px;
+      background: linear-gradient(180deg, #ffe58a 0%, #f4c430 60%, #c99a12 100%);
+      border: 2px solid var(--ink);
+      transition: height 0.25s ease;
+    }
+    .bar-fill.zero {
+      background: #273759;
+      min-height: 3px;
+    }
+    .bar-label {
+      position: absolute;
+      bottom: -22px;
+      font-family: var(--font-px);
+      font-size: 10px;
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 680px) {
+      .split-grid { grid-template-columns: 1fr; }
+    }
+    .pct-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .pct-row-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+    .pct-track {
+      width: 100%;
+      height: 14px;
+      background: #e2dac4;
+      border: 2px solid var(--ink);
+      overflow: hidden;
+    }
+    .pct-fill {
+      height: 100%;
+      background: #1f8a5b;
+      transition: width 0.25s ease;
+    }
+    .pct-fill.sky { background: #2c6fb8; }
+    .pct-fill.coral { background: #d9485f; }
+    .empty-msg {
+      padding: 12px;
+      background: #ede6d3;
+      border: 2px dashed var(--ink-soft);
+      font-size: 13px;
+      color: #334155;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      border: 2px solid var(--ink);
+      padding: 7px 10px;
+      text-align: left;
+    }
+    th {
+      background: var(--ink);
+      color: var(--gold-hi);
+      font-family: var(--font-px);
+      font-size: 12px;
+    }
+    tr:nth-child(even) td { background: #ede6d3; }
+    .action-btn {
+      appearance: none;
+      background: var(--gold);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      box-shadow: 2px 2px 0 #000;
+      padding: 6px 12px;
+      font-family: var(--font-px);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .action-btn.ghost {
+      background: #1b2a4a;
+      color: var(--cream);
+    }
+    .mode-banner {
+      padding: 10px 14px;
+      border: 2px solid var(--gold);
+      background: rgba(244, 196, 48, 0.12);
+      color: var(--gold-hi);
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .mode-banner.demo {
+      border-color: var(--mint-soft);
+      background: #14332a;
+      color: var(--mint-soft);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="/">
+        <span class="logo">RD</span>
+        <span>Ruang DeepTalk</span>
+      </a>
+      <nav class="nav" aria-label="Navigasi utama">
+        <a href="/">Beranda</a>
+        <a href="artikel.html">Artikel</a>
+        <a href="about.html">Tentang</a>
+        <a href="analytics.html" class="active">Analisis</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1>Presentasi Analisis Pengunjung</h1>
+        <p>Pantau kunjungan situs <strong>www.ruangdeeptalk.my.id</strong> per hari, per bulan, dan per tahun beserta persentase halaman, sumber trafik, dan perangkat.</p>
+      </section>
+
+      <div id="modeBanner" class="mode-banner">
+        <strong>Mode Data Asli:</strong> menampilkan gabungan kunjungan yang tercatat di browser ini (<code>localStorage</code>) dan memori server sementara (<code>/api/track</code>). Untuk pencatatan global 100% permanen lintas semua pengunjung dunia, kamu bisa menambahkan <strong>Google Analytics 4</strong> gratis (<code>G-XXXXXXXXXX</code>).
+      </div>
+
+      <section class="toolbar" aria-label="Kontrol periode dan data">
+        <div class="tab-group" role="tablist" aria-label="Periode analisis">
+          <button type="button" class="tab-btn active" data-period="daily">Harian (14 Hari)</button>
+          <button type="button" class="tab-btn" data-period="monthly">Bulanan (12 Bulan)</button>
+          <button type="button" class="tab-btn" data-period="yearly">Tahunan</button>
+        </div>
+        <div class="tab-group">
+          <button type="button" id="btnToggleMode" class="tab-btn demo" title="Beralih antara Data Asli dan Contoh Simulasi">Lihat Contoh Simulasi</button>
+          <button type="button" id="btnRefresh" class="action-btn ghost">↻ Refresh</button>
+          <button type="button" id="btnExportCsv" class="action-btn">⬇ Export CSV</button>
+        </div>
+      </section>
+
+      <!-- KPI Cards -->
+      <section class="kpi-grid" aria-label="Ringkasan kunjungan">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Kunjungan</div>
+          <div id="kpiTotal" class="kpi-val">0</div>
+          <div id="kpiTotalSub" class="kpi-sub">Semua waktu</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Hari Ini</div>
+          <div id="kpiToday" class="kpi-val">0</div>
+          <div id="kpiTodayDate" class="kpi-sub">-</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Rata-rata / Hari</div>
+          <div id="kpiAvg" class="kpi-val">0</div>
+          <div class="kpi-sub">14 hari terakhir</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Halaman Terpopuler</div>
+          <div id="kpiTopPage" class="kpi-val" style="font-size:18px;">-</div>
+          <div id="kpiTopPagePct" class="kpi-sub">0% dari total</div>
+        </div>
+      </section>
+
+      <!-- Grafik Batang Periode -->
+      <section class="card">
+        <h2 id="chartTitle">Grafik Kunjungan Harian (14 Hari Terakhir)</h2>
+        <div class="chart-box">
+          <div id="barChart" class="bar-chart" aria-label="Grafik kunjungan"></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Periode</th>
+                <th>Jumlah Kunjungan</th>
+                <th>Persentase (%)</th>
+              </tr>
+            </thead>
+            <tbody id="periodTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Breakdown Persentase -->
+      <section class="split-grid">
+        <div class="card">
+          <h2>Persentase per Halaman</h2>
+          <div id="pageBreakdown" class="pct-list"></div>
+        </div>
+        <div class="card">
+          <h2>Asal Pengunjung (Referrer)</h2>
+          <div id="refBreakdown" class="pct-list"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Perangkat Pengunjung (HP vs Laptop)</h2>
+        <div id="deviceBreakdown" class="pct-list"></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-links">
+        <a href="/">Beranda</a>
+        <a href="artikel.html">Artikel</a>
+        <a href="about.html">Tentang</a>
+        <a href="privacy.html">Privasi</a>
+        <a href="contact.html">Kontak</a>
+        <a href="analytics.html">Analisis</a>
+      </div>
+      <div>© 2026 Perdy · Ruang DeepTalk</div>
+    </footer>
+  </div>
+
+  <script>
+    const STORE_KEY = 'rd_analytics_v1';
+    let currentPeriod = 'daily';
+    let isDemoMode = false;
+    let activeDataset = null;
+
+    const PAGE_LABELS = {
+      '/': 'Beranda (Chat Psikologi)',
+      '/artikel.html': 'Artikel Refleksi',
+      '/about.html': 'Tentang Kami',
+      '/privacy.html': 'Kebijakan Privasi',
+      '/contact.html': 'Kontak'
+    };
+
+    function getWibToday() {
+      const wib = new Date(Date.now() + 7 * 60 * 60 * 1000);
+      return wib;
+    }
+
+    function fmtDay(d) {
+      const y = d.getUTCFullYear();
+      const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+      const day = String(d.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function fmtMonth(d) {
+      const y = d.getUTCFullYear();
+      const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+      return `${y}-${m}`;
+    }
+
+    function getEmptyStats() {
+      return { total: 0, daily: {}, monthly: {}, yearly: {}, pages: {}, referrers: {}, devices: { Mobile: 0, Desktop: 0 } };
+    }
+
+    function mergeMaps(a = {}, b = {}) {
+      const out = { ...a };
+      for (const k of Object.keys(b)) {
+        out[k] = Math.max(out[k] || 0, b[k] || 0);
+      }
+      return out;
+    }
+
+    function readLocalStats() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (!raw) return getEmptyStats();
+        return { ...getEmptyStats(), ...JSON.parse(raw) };
+      } catch {
+        return getEmptyStats();
+      }
+    }
+
+    async function loadRealStats() {
+      const local = readLocalStats();
+      let server = getEmptyStats();
+      try {
+        const res = await fetch('/api/track', { cache: 'no-store' });
+        if (res.ok) {
+          const json = await res.json();
+          if (json && json.stats) server = { ...getEmptyStats(), ...json.stats };
+        }
+      } catch {}
+
+      const merged = {
+        daily: mergeMaps(local.daily, server.daily),
+        monthly: mergeMaps(local.monthly, server.monthly),
+        yearly: mergeMaps(local.yearly, server.yearly),
+        pages: mergeMaps(local.pages, server.pages),
+        referrers: mergeMaps(local.referrers, server.referrers),
+        devices: mergeMaps(local.devices, server.devices)
+      };
+      merged.total = Object.values(merged.daily).reduce((s, n) => s + n, 0);
+      return merged;
+    }
+
+    function buildDemoStats() {
+      const today = getWibToday();
+      const daily = {};
+      const sample = [18, 24, 31, 27, 42, 55, 49, 63, 71, 68, 84, 92, 108, 126];
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date(today.getTime() - i * 86400000);
+        daily[fmtDay(d)] = sample[13 - i];
+      }
+      const monthly = {};
+      const mVals = [120, 185, 240, 310, 420, 510, 640, 720, 890, 1020, 1240, 1480];
+      for (let i = 11; i >= 0; i--) {
+        const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - i, 1));
+        monthly[fmtMonth(d)] = mVals[11 - i];
+      }
+      const yNow = today.getUTCFullYear();
+      const yearly = {
+        [String(yNow - 2)]: 1840,
+        [String(yNow - 1)]: 4920,
+        [String(yNow)]: 7775
+      };
+      const total = Object.values(daily).reduce((s, n) => s + n, 0);
+      return {
+        total: yearly[String(yNow)],
+        daily,
+        monthly,
+        yearly,
+        pages: {
+          '/': 3920,
+          '/artikel.html': 2410,
+          '/about.html': 680,
+          '/privacy.html': 420,
+          '/contact.html': 345
+        },
+        referrers: {
+          'Google Search': 3420,
+          'WhatsApp': 1680,
+          'TikTok': 1120,
+          'Instagram': 840,
+          'Langsung': 715
+        },
+        devices: {
+          Mobile: 5890,
+          Desktop: 1885
+        }
+      };
+    }
+
+    function getSeries(stats, period) {
+      const today = getWibToday();
+      const items = [];
+      if (period === 'daily') {
+        for (let i = 13; i >= 0; i--) {
+          const d = new Date(today.getTime() - i * 86400000);
+          const key = fmtDay(d);
+          items.push({ key, label: key.slice(5), value: stats.daily[key] || 0 });
+        }
+      } else if (period === 'monthly') {
+        const names = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        for (let i = 11; i >= 0; i--) {
+          const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - i, 1));
+          const key = fmtMonth(d);
+          items.push({ key, label: `${names[d.getUTCMonth()]}`, value: stats.monthly[key] || 0 });
+        }
+      } else {
+        const yNow = today.getUTCFullYear();
+        for (let y = yNow - 2; y <= yNow; y++) {
+          const key = String(y);
+          items.push({ key, label: key, value: stats.yearly[key] || 0 });
+        }
+      }
+      return items;
+    }
+
+    function renderPctList(elId, mapObj, colorClass = '') {
+      const wrap = document.getElementById(elId);
+      const entries = Object.entries(mapObj || {}).sort((a, b) => b[1] - a[1]);
+      const sum = entries.reduce((s, [, v]) => s + v, 0);
+      if (!entries.length || sum === 0) {
+        wrap.innerHTML = '<div class="empty-msg">Belum ada data tercatat. Buka beberapa halaman web lalu klik <strong>Refresh</strong>.</div>';
+        return;
+      }
+      wrap.innerHTML = entries.map(([key, val]) => {
+        const pct = ((val / sum) * 100).toFixed(1);
+        const label = PAGE_LABELS[key] || key;
+        return `
+          <div>
+            <div class="pct-row-head">
+              <span>${label}</span>
+              <strong>${val.toLocaleString('id-ID')} (${pct}%)</strong>
+            </div>
+            <div class="pct-track">
+              <div class="pct-fill ${colorClass}" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDashboard(stats) {
+      activeDataset = stats;
+      const todayKey = fmtDay(getWibToday());
+      const dailySeries = getSeries(stats, 'daily');
+      const dailySum = dailySeries.reduce((s, i) => s + i.value, 0);
+
+      document.getElementById('kpiTotal').textContent = (stats.total || 0).toLocaleString('id-ID');
+      document.getElementById('kpiTotalSub').textContent = isDemoMode ? 'Angka simulasi' : 'Data tercatat';
+      document.getElementById('kpiToday').textContent = (stats.daily[todayKey] || 0).toLocaleString('id-ID');
+      document.getElementById('kpiTodayDate').textContent = todayKey;
+      document.getElementById('kpiAvg').textContent = (dailySum / 14).toFixed(1);
+
+      const pageEntries = Object.entries(stats.pages || {}).sort((a, b) => b[1] - a[1]);
+      const pageSum = pageEntries.reduce((s, [, v]) => s + v, 0);
+      if (pageEntries.length && pageSum > 0) {
+        const [topKey, topVal] = pageEntries[0];
+        document.getElementById('kpiTopPage').textContent = PAGE_LABELS[topKey] || topKey;
+        document.getElementById('kpiTopPagePct').textContent = `${((topVal / pageSum) * 100).toFixed(1)}% dari total`;
+      } else {
+        document.getElementById('kpiTopPage').textContent = 'Belum ada';
+        document.getElementById('kpiTopPagePct').textContent = '0% dari total';
+      }
+
+      const titles = {
+        daily: 'Grafik Kunjungan Harian (14 Hari Terakhir)',
+        monthly: 'Grafik Kunjungan Bulanan (12 Bulan Terakhir)',
+        yearly: 'Grafik Kunjungan Tahunan'
+      };
+      document.getElementById('chartTitle').textContent = titles[currentPeriod];
+
+      const series = getSeries(stats, currentPeriod);
+      const maxVal = Math.max(1, ...series.map((s) => s.value));
+      const periodSum = series.reduce((s, i) => s + i.value, 0);
+
+      const chart = document.getElementById('barChart');
+      chart.innerHTML = series.map((item) => {
+        const pctHeight = Math.round((item.value / maxVal) * 100);
+        const share = periodSum > 0 ? ((item.value / periodSum) * 100).toFixed(1) : '0.0';
+        return `
+          <div class="bar-col" title="${item.key}: ${item.value} kunjungan (${share}%)">
+            <span class="bar-val">${item.value}</span>
+            <div class="bar-fill ${item.value === 0 ? 'zero' : ''}" style="height:${Math.max(2, pctHeight)}%"></div>
+            <span class="bar-label">${item.label}</span>
+          </div>
+        `;
+      }).join('');
+
+      const tbody = document.getElementById('periodTableBody');
+      tbody.innerHTML = series.slice().reverse().map((item) => {
+        const share = periodSum > 0 ? ((item.value / periodSum) * 100).toFixed(1) : '0.0';
+        return `
+          <tr>
+            <td>${item.key}</td>
+            <td><strong>${item.value.toLocaleString('id-ID')}</strong></td>
+            <td>${share}%</td>
+          </tr>
+        `;
+      }).join('');
+
+      renderPctList('pageBreakdown', stats.pages, '');
+      renderPctList('refBreakdown', stats.referrers, 'sky');
+      renderPctList('deviceBreakdown', stats.devices, 'coral');
+    }
+
+    async function refresh() {
+      const banner = document.getElementById('modeBanner');
+      const toggleBtn = document.getElementById('btnToggleMode');
+      if (isDemoMode) {
+        banner.className = 'mode-banner demo';
+        banner.innerHTML = '<strong>Mode Contoh Simulasi:</strong> angka di layar ini hanya <strong>contoh presentasi</strong> untuk melihat bentuk grafik Harian/Bulanan/Tahunan. Klik <strong>Kembali ke Data Asli</strong> untuk melihat kunjungan nyata.';
+        toggleBtn.textContent = 'Kembali ke Data Asli';
+        toggleBtn.classList.add('active');
+        renderDashboard(buildDemoStats());
+      } else {
+        banner.className = 'mode-banner';
+        banner.innerHTML = '<strong>Mode Data Asli:</strong> menampilkan kunjungan yang tercatat di browser ini (<code>localStorage</code>) dan memori server sementara (<code>/api/track</code>). Untuk pencatatan global 100% permanen lintas semua pengunjung dunia, gunakan <strong>Google Analytics 4</strong> gratis (<code>G-XXXXXXXXXX</code>).';
+        toggleBtn.textContent = 'Lihat Contoh Simulasi';
+        toggleBtn.classList.remove('active');
+        renderDashboard(await loadRealStats());
+      }
+    }
+
+    function exportCsv() {
+      if (!activeDataset) return;
+      const series = getSeries(activeDataset, currentPeriod);
+      const sum = series.reduce((s, i) => s + i.value, 0);
+      const rows = ['Periode,Kunjungan,Persentase'];
+      series.forEach((item) => {
+        const pct = sum > 0 ? ((item.value / sum) * 100).toFixed(1) : '0.0';
+        rows.push(`${item.key},${item.value},${pct}%`);
+      });
+      const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `analisis-ruangdeeptalk-${currentPeriod}-${isDemoMode ? 'simulasi' : 'asli'}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    document.querySelectorAll('[data-period]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-period]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentPeriod = btn.dataset.period;
+        if (activeDataset) renderDashboard(activeDataset);
+      });
+    });
+
+    document.getElementById('btnToggleMode').addEventListener('click', () => {
+      isDemoMode = !isDemoMode;
+      refresh();
+    });
+
+    document.getElementById('btnRefresh').addEventListener('click', refresh);
+    document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
+
+    refresh();
+  </script>
+</body>
+</html>
