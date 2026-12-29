@@ -209,12 +209,32 @@ module.exports = async function handler(req, res) {
 
     const data = await openaiRes.json().catch(() => ({}));
     if (!openaiRes.ok) {
-      console.error('OpenAI Responses API error:', openaiRes.status, data?.error?.type || '');
-      const status = openaiRes.status === 429 ? 429 : 502;
+      const errType = data?.error?.type || '';
+      const errCode = data?.error?.code || '';
+      console.error('OpenAI Responses API error:', openaiRes.status, errType, errCode);
+
+      let userMsg = 'Layanan AI sedang mengalami kendala. Silakan coba lagi sebentar.';
+      let status = 502;
+      if (openaiRes.status === 401) {
+        status = 401;
+        userMsg = 'OPENAI_API_KEY tidak valid atau salah salin. Periksa kembali di Vercel → Environment Variables lalu Redeploy.';
+      } else if (openaiRes.status === 429 && errCode === 'insufficient_quota') {
+        status = 429;
+        userMsg = 'Kuota/saldo OpenAI API habis. Tambahkan billing/kredit di platform.openai.com agar AI bisa membalas.';
+      } else if (openaiRes.status === 429) {
+        status = 429;
+        userMsg = 'Batas permintaan OpenAI sedang penuh. Coba beberapa saat lagi ya.';
+      } else if (openaiRes.status === 404 || errCode === 'model_not_found') {
+        status = 502;
+        userMsg = `Model "${model}" tidak tersedia untuk API key ini. Coba ganti OPENAI_MODEL ke gpt-4o-mini.`;
+      } else if (openaiRes.status === 403) {
+        status = 403;
+        userMsg = 'Akses ke OpenAI API ditolak untuk API key ini. Periksa izin proyek di platform.openai.com.';
+      }
+
       return sendJson(res, status, {
-        error: openaiRes.status === 429
-          ? 'Kuota atau batas permintaan OpenAI sedang penuh. Coba beberapa saat lagi ya.'
-          : 'Layanan AI sedang mengalami kendala. Silakan coba lagi sebentar.'
+        error: userMsg,
+        code: errCode || `OPENAI_${openaiRes.status}`
       });
     }
 
