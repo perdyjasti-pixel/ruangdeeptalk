@@ -244,11 +244,12 @@ module.exports = async function handler(req, res) {
   let result = null;
   let aiErrorCode = null;
 
+  const cleanKey = (v) => String(v || '').trim().replace(/^['"]+|['"]+$/g, '').trim();
   const candidates = [
-    (process.env.OPENAI_API_KEY || '').trim(),
-    (process.env.GROQ_API_KEY || '').trim(),
-    (process.env.OPENROUTER_API_KEY || '').trim(),
-    (process.env.GEMINI_API_KEY || '').trim()
+    cleanKey(process.env.OPENAI_API_KEY),
+    cleanKey(process.env.GROQ_API_KEY),
+    cleanKey(process.env.OPENROUTER_API_KEY),
+    cleanKey(process.env.GEMINI_API_KEY)
   ].filter(Boolean);
 
   for (const key of candidates) {
