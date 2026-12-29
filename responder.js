@@ -79,6 +79,19 @@
       ].join('\n')
     },
     {
+      tag: 'gombalan manis',
+      regex: /\b(gombal|gombalan|kata kata romantis|kata-kata romantis|rayuan|puisi cinta|kata manis)\b/i,
+      answer: [
+        '**Beberapa Kata-Kata Gombalan Manis yang Bisa Kamu Pakai:**',
+        '- *"Aku nggak butuh Google Maps lagi, soalnya tiap lihat kamu aku langsung tahu arah pulang."*',
+        '- *"Kalau kamu jadi lagu, aku bakal pilih tombol repeat selamanya."*',
+        '- *"Aneh ya, padahal kopi udah pahit, tapi tiap ngobrol sama kamu rasanya selalu manis."*',
+        '- *"Aku nggak jago bikin puisi, tapi tiap kamu senyum, rasanya satu hari langsung kelihatan lebih cerah."*',
+        '- *"Sinyal HP kadang naik turun, tapi perhatianku ke kamu selalu full bar."*',
+        'Kalau mau yang lebih **lucu**, **puitis**, atau **spesifik sesuai panggilan/hobi dia**, bilang aja ya!'
+      ].join('\n')
+    },
+    {
       tag: 'love language',
       regex: /\b(love\s*language|bahasa cinta)\b/i,
       answer: [

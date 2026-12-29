@@ -1,5 +1,7 @@
 /*! Copyright (c) 2026 Perdy. All Rights Reserved. */
-/* Backend API: POST /api/respond — Terintegrasi langsung di room chat Ruang DeepTalk */
+/* Backend API: POST /api/respond — Terintegrasi langsung di room chat Ruang DeepTalk
+ * Mendukung OpenAI Responses API (sk-...), Gemini (AIza...), Groq (gsk_...), dan OpenRouter (sk-or-...).
+ */
 
 const { generateContextualReply } = require('../responder');
 
@@ -33,13 +35,12 @@ function checkRateLimit(ip) {
 
 function buildSystemPrompt(compName, topic) {
   return [
-    `Kamu adalah asisten refleksi dan teman cerita di ruang chat utama website "Ruang DeepTalk" (karya Perdy), dengan pendekatan psikologi yang terinspirasi dari **${compName || 'Carl Rogers'}** untuk topik "${topic || 'Umum'}".`,
-    'Gunakan bahasa Indonesia yang hangat, empatik, ramah, realistis, dan natural (tidak kaku dan tidak template).',
-    'Aturan:',
-    '1. Tanggapi langsung sesuai fakta dan emosi nyata yang diceritakan pengguna — jangan salah menangkap suasana (misalnya jika pengguna sedang senang atau jatuh cinta, ikut hangat dan suportif).',
-    '2. Jika pengguna bertanya atau meminta saran (cinta, PDKT, move on, kerja, keluarga, pertemanan, overthinking, atau pertanyaan umum apa pun), berikan jawaban yang jelas, praktis, dan terstruktur (boleh pakai **teks tebal** atau poin singkat - ...).',
-    '3. Akhiri dengan 1 paragraf singkat refleksi hangat khas pendekatan **' + (compName || 'Carl Rogers') + '** yang nyambung dengan cerita pengguna.',
-    '4. Pahami konteks percakapan sebelumnya agar obrolan terasa nyambung seperti ChatGPT.',
+    `Kamu adalah asisten AI cerdas sekaligus teman cerita di ruang chat utama website "Ruang DeepTalk" (karya Perdy), dengan gaya hangat yang terinspirasi dari pendekatan **${compName || 'Carl Rogers'}** (${topic || 'Umum'}).`,
+    'Kemampuanmu seperti ChatGPT / Claude:',
+    '1. Jika pengguna meminta apa pun (merangkai kata/gombalan, menjelaskan konsep, ide kreatif, curhat, tips hubungan, kerja, belajar, atau pertanyaan umum), JAWAB LANGSUNG sesuai permintaan dengan natural, ramah, dan membantu.',
+    '2. Jika pengguna bercerita/curhat, tanggapi sesuai fakta & emosi nyata mereka, berikan saran praktis bila cocok, dan tambahkan 1 kalimat refleksi hangat.',
+    '3. Jangan menjawab kaku atau template. Gunakan bahasa Indonesia yang santai, sopan, dan enak dibaca (boleh pakai **teks tebal** atau poin singkat - ...).',
+    '4. Pahami konteks percakapan sebelumnya agar obrolan terus nyambung.',
     '5. Kamu bukan psikolog klinis; bila pengguna dalam krisis berat, sarankan dengan lembut menghubungi tenaga profesional.'
   ].join('\n');
 }
@@ -65,11 +66,23 @@ function extractOpenAiText(data) {
   return '';
 }
 
-async function callOpenAiReply(payload) {
-  const apiKey = (process.env.OPENAI_API_KEY || '').trim();
-  const model = (process.env.OPENAI_MODEL || 'gpt-4.1-mini').trim();
-  if (!apiKey) return { result: null, errorCode: null };
+function buildChatMessages(compName, topic, message, history) {
+  const messages = [{ role: 'system', content: buildSystemPrompt(compName, topic) }];
+  if (Array.isArray(history)) {
+    for (const h of history.slice(-14)) {
+      if (!h || !h.text) continue;
+      messages.push({
+        role: h.role === 'assistant' ? 'assistant' : 'user',
+        content: String(h.text).slice(0, 1200)
+      });
+    }
+  }
+  messages.push({ role: 'user', content: String(message || '').slice(0, MAX_MESSAGE_LEN) });
+  return messages;
+}
 
+async function callOpenAiResponses(apiKey, payload) {
+  const model = (process.env.OPENAI_MODEL || 'gpt-4.1-mini').trim();
   const { compName, topic, message, history } = payload;
   const input = [];
   if (Array.isArray(history)) {
@@ -94,28 +107,47 @@ async function callOpenAiReply(payload) {
       instructions: buildSystemPrompt(compName, topic),
       input,
       max_output_tokens: 750,
-      temperature: 0.75
+      temperature: 0.8
     }),
     signal: AbortSignal.timeout(22000)
   });
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const errCode = data?.error?.code || `OPENAI_${response.status}`;
-    console.error('OpenAI Responses API error in /api/respond:', response.status, errCode);
-    return { result: null, errorCode: errCode };
+    return { result: null, errorCode: data?.error?.code || `OPENAI_${response.status}` };
   }
-
   const replyText = extractOpenAiText(data);
   if (!replyText) return { result: null, errorCode: 'empty_output' };
   return { result: { reply: replyText, mode: 'ai', provider: 'openai', model: data.model || model }, errorCode: null };
 }
 
-async function callGeminiReply(payload) {
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-  if (!apiKey) return null;
+async function callOpenAiCompatChat(url, apiKey, model, payload, provider) {
+  const messages = buildChatMessages(payload.compName, payload.topic, payload.message, payload.history);
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiKey}`
+    },
+    body: JSON.stringify({
+      model,
+      messages,
+      max_tokens: 750,
+      temperature: 0.8
+    }),
+    signal: AbortSignal.timeout(22000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    return { result: null, errorCode: data?.error?.code || `${provider.toUpperCase()}_${response.status}` };
+  }
+  const replyText = data?.choices?.[0]?.message?.content?.trim();
+  if (!replyText) return { result: null, errorCode: 'empty_output' };
+  return { result: { reply: replyText, mode: 'ai', provider, model: data.model || model }, errorCode: null };
+}
 
+async function callGeminiReply(apiKey, payload) {
+  const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
   const { compName, topic, message, history } = payload;
   const contents = [];
   if (Array.isArray(history)) {
@@ -127,7 +159,7 @@ async function callGeminiReply(payload) {
       });
     }
   }
-  contents.push({ role: 'user', content: undefined, parts: [{ text: String(message || '').slice(0, MAX_MESSAGE_LEN) }] });
+  contents.push({ role: 'user', parts: [{ text: String(message || '').slice(0, MAX_MESSAGE_LEN) }] });
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const response = await fetch(url, {
@@ -135,17 +167,35 @@ async function callGeminiReply(payload) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: buildSystemPrompt(compName, topic) }] },
-      contents: contents.map((c) => ({ role: c.role, parts: c.parts })),
-      generationConfig: { temperature: 0.7, maxOutputTokens: 700 }
+      contents,
+      generationConfig: { temperature: 0.8, maxOutputTokens: 750 }
     }),
-    signal: AbortSignal.timeout(15000)
+    signal: AbortSignal.timeout(18000)
   });
 
-  if (!response.ok) return null;
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    return { result: null, errorCode: data?.error?.status || `GEMINI_${response.status}` };
+  }
   const replyText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-  if (!replyText) return null;
-  return { reply: replyText, mode: 'ai', provider: 'gemini', model };
+  if (!replyText) return { result: null, errorCode: 'empty_output' };
+  return { result: { reply: replyText, mode: 'ai', provider: 'gemini', model }, errorCode: null };
+}
+
+async function callByKeyPrefix(apiKey, payload) {
+  if (!apiKey) return { result: null, errorCode: null };
+  if (apiKey.startsWith('AIza')) {
+    return callGeminiReply(apiKey, payload);
+  }
+  if (apiKey.startsWith('gsk_')) {
+    const model = (process.env.GROQ_MODEL || 'llama-3.3-70b-versatile').trim();
+    return callOpenAiCompatChat('https://api.groq.com/openai/v1/chat/completions', apiKey, model, payload, 'groq');
+  }
+  if (apiKey.startsWith('sk-or-')) {
+    const model = (process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free').trim();
+    return callOpenAiCompatChat('https://openrouter.ai/api/v1/chat/completions', apiKey, model, payload, 'openrouter');
+  }
+  return callOpenAiResponses(apiKey, payload);
 }
 
 function sendJson(res, status, payload, extraHeaders = {}) {
@@ -194,21 +244,24 @@ module.exports = async function handler(req, res) {
   let result = null;
   let aiErrorCode = null;
 
-  // 1. Prioritaskan OpenAI Responses API (OPENAI_API_KEY)
-  try {
-    const oa = await callOpenAiReply(payload);
-    result = oa.result;
-    aiErrorCode = oa.errorCode;
-  } catch {
-    aiErrorCode = 'openai_timeout';
-  }
+  const candidates = [
+    (process.env.OPENAI_API_KEY || '').trim(),
+    (process.env.GROQ_API_KEY || '').trim(),
+    (process.env.OPENROUTER_API_KEY || '').trim(),
+    (process.env.GEMINI_API_KEY || '').trim()
+  ].filter(Boolean);
 
-  // 2. Jika OpenAI tidak tersedia, coba Gemini (GEMINI_API_KEY)
-  if (!result) {
+  for (const key of candidates) {
     try {
-      result = await callGeminiReply(payload);
+      const attempt = await callByKeyPrefix(key, payload);
+      if (attempt.result) {
+        result = attempt.result;
+        aiErrorCode = null;
+        break;
+      }
+      aiErrorCode = attempt.errorCode;
     } catch {
-      result = null;
+      aiErrorCode = 'provider_timeout';
     }
   }
 
