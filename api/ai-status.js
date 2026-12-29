@@ -16,7 +16,7 @@ module.exports = function handler(req, res) {
   if (activeKey) {
     if (activeKey.startsWith('AIza') || activeKey.startsWith('AQ.')) {
       provider = 'gemini';
-      model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+      model = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
       keyFormat = activeKey.startsWith('AQ.') ? 'gemini_aq' : 'gemini_aiza';
     } else if (activeKey.startsWith('gsk_')) {
       provider = 'groq';

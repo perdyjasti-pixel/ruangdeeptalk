@@ -147,7 +147,12 @@ async function callOpenAiCompatChat(url, apiKey, model, payload, provider) {
 }
 
 async function callGeminiReply(apiKey, payload) {
-  const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+  const envModel = (process.env.GEMINI_MODEL || '').trim();
+  const modelsToTry = envModel
+    ? [envModel, 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen']
+    : ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
+  const uniqueModels = [...new Set(modelsToTry)];
+
   const { compName, topic, message, history } = payload;
   const contents = [];
   if (Array.isArray(history)) {
@@ -161,29 +166,40 @@ async function callGeminiReply(apiKey, payload) {
   }
   contents.push({ role: 'user', parts: [{ text: String(message || '').slice(0, MAX_MESSAGE_LEN) }] });
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey
-    },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: buildSystemPrompt(compName, topic) }] },
-      contents,
-      generationConfig: { temperature: 0.8, maxOutputTokens: 750 }
-    }),
-    signal: AbortSignal.timeout(18000)
-  });
+  let lastErrorCode = 'GEMINI_ERROR';
+  for (const model of uniqueModels) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: buildSystemPrompt(compName, topic) }] },
+        contents,
+        generationConfig: { temperature: 0.8, maxOutputTokens: 750 }
+      }),
+      signal: AbortSignal.timeout(18000)
+    });
 
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const reason = data?.error?.details?.find?.((d) => d?.reason)?.reason;
-    return { result: null, errorCode: reason || data?.error?.status || `GEMINI_${response.status}` };
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const reason = data?.error?.details?.find?.((d) => d?.reason)?.reason;
+      lastErrorCode = reason || data?.error?.status || `GEMINI_${response.status}`;
+      if (response.status === 404 || lastErrorCode === 'NOT_FOUND') {
+        continue;
+      }
+      return { result: null, errorCode: lastErrorCode };
+    }
+    const replyText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    if (!replyText) {
+      lastErrorCode = 'empty_output';
+      continue;
+    }
+    return { result: { reply: replyText, mode: 'ai', provider: 'gemini', model }, errorCode: null };
   }
-  const replyText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-  if (!replyText) return { result: null, errorCode: 'empty_output' };
-  return { result: { reply: replyText, mode: 'ai', provider: 'gemini', model }, errorCode: null };
+  return { result: null, errorCode: lastErrorCode };
 }
 
 async function callByKeyPrefix(apiKey, payload, envHint) {
