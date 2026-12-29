@@ -14,10 +14,10 @@ module.exports = function handler(req, res) {
   let keyFormat = 'missing';
 
   if (activeKey) {
-    if (activeKey.startsWith('AIza')) {
+    if (activeKey.startsWith('AIza') || activeKey.startsWith('AQ.')) {
       provider = 'gemini';
       model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-      keyFormat = 'gemini_aiza';
+      keyFormat = activeKey.startsWith('AQ.') ? 'gemini_aq' : 'gemini_aiza';
     } else if (activeKey.startsWith('gsk_')) {
       provider = 'groq';
       model = (process.env.GROQ_MODEL || 'llama-3.3-70b-versatile').trim();

@@ -161,10 +161,13 @@ async function callGeminiReply(apiKey, payload) {
   }
   contents.push({ role: 'user', parts: [{ text: String(message || '').slice(0, MAX_MESSAGE_LEN) }] });
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey
+    },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: buildSystemPrompt(compName, topic) }] },
       contents,
@@ -175,16 +178,17 @@ async function callGeminiReply(apiKey, payload) {
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    return { result: null, errorCode: data?.error?.status || `GEMINI_${response.status}` };
+    const reason = data?.error?.details?.find?.((d) => d?.reason)?.reason;
+    return { result: null, errorCode: reason || data?.error?.status || `GEMINI_${response.status}` };
   }
   const replyText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
   if (!replyText) return { result: null, errorCode: 'empty_output' };
   return { result: { reply: replyText, mode: 'ai', provider: 'gemini', model }, errorCode: null };
 }
 
-async function callByKeyPrefix(apiKey, payload) {
+async function callByKeyPrefix(apiKey, payload, envHint) {
   if (!apiKey) return { result: null, errorCode: null };
-  if (apiKey.startsWith('AIza')) {
+  if (apiKey.startsWith('AIza') || apiKey.startsWith('AQ.')) {
     return callGeminiReply(apiKey, payload);
   }
   if (apiKey.startsWith('gsk_')) {
@@ -192,6 +196,17 @@ async function callByKeyPrefix(apiKey, payload) {
     return callOpenAiCompatChat('https://api.groq.com/openai/v1/chat/completions', apiKey, model, payload, 'groq');
   }
   if (apiKey.startsWith('sk-or-')) {
+    const model = (process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free').trim();
+    return callOpenAiCompatChat('https://openrouter.ai/api/v1/chat/completions', apiKey, model, payload, 'openrouter');
+  }
+  if (envHint === 'gemini') {
+    return callGeminiReply(apiKey, payload);
+  }
+  if (envHint === 'groq') {
+    const model = (process.env.GROQ_MODEL || 'llama-3.3-70b-versatile').trim();
+    return callOpenAiCompatChat('https://api.groq.com/openai/v1/chat/completions', apiKey, model, payload, 'groq');
+  }
+  if (envHint === 'openrouter') {
     const model = (process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free').trim();
     return callOpenAiCompatChat('https://openrouter.ai/api/v1/chat/completions', apiKey, model, payload, 'openrouter');
   }
@@ -246,15 +261,15 @@ module.exports = async function handler(req, res) {
 
   const cleanKey = (v) => String(v || '').trim().replace(/^['"]+|['"]+$/g, '').trim();
   const candidates = [
-    cleanKey(process.env.OPENAI_API_KEY),
-    cleanKey(process.env.GROQ_API_KEY),
-    cleanKey(process.env.OPENROUTER_API_KEY),
-    cleanKey(process.env.GEMINI_API_KEY)
-  ].filter(Boolean);
+    { key: cleanKey(process.env.OPENAI_API_KEY), envHint: 'openai' },
+    { key: cleanKey(process.env.GROQ_API_KEY), envHint: 'groq' },
+    { key: cleanKey(process.env.OPENROUTER_API_KEY), envHint: 'openrouter' },
+    { key: cleanKey(process.env.GEMINI_API_KEY), envHint: 'gemini' }
+  ].filter((c) => Boolean(c.key));
 
-  for (const key of candidates) {
+  for (const { key, envHint } of candidates) {
     try {
-      const attempt = await callByKeyPrefix(key, payload);
+      const attempt = await callByKeyPrefix(key, payload, envHint);
       if (attempt.result) {
         result = attempt.result;
         aiErrorCode = null;
