@@ -67,6 +67,18 @@
       ].join('\n')
     },
     {
+      tag: 'pdkt / jatuh cinta',
+      regex: /\b(pdkt|naksir|lagi suka|suka sama seseorang|cara mendekati|deketin|mendekati doi|mendekati crush|gebetan)\b/i,
+      answer: [
+        '**Cara Mendekati Seseorang dengan Natural & Nyaman:**',
+        '- **Mulai dari obrolan ringan yang relevan:** komentari hal yang memang kalian punya kesamaan (hobi, kelas, tempat kerja, musik, atau cerita sosmednya).',
+        '- **Tunjukkan rasa ingin tahu yang tulus:** tanyakan pendapat atau ceritanya, lalu dengarkan dengan penuh perhatian — orang selalu nyaman saat merasa didengar.',
+        '- **Jaga ritme santai & tidak memaksa:** beri ruang agar komunikasi mengalir dua arah, dan perhatikan apakah ia juga ikut bertanya balik.',
+        '- **Ajak ngobrol atau ketemu dengan ringan:** misalnya ngopi santai, makan bareng, atau melakukan aktivitas yang sama-sama kalian suka.',
+        'Kalau mau aku bantu buatkan **kalimat chat pembuka** yang cocok dengan situasimu, ceritakan saja kenal di mana!'
+      ].join('\n')
+    },
+    {
       tag: 'love language',
       regex: /\b(love\s*language|bahasa cinta)\b/i,
       answer: [
@@ -443,8 +455,10 @@
     } else if (facts.duration) {
       reflection = `Situasi yang sudah berjalan ${facts.duration} ("${facts.snippet}") tentu nggak ringan.`;
       tags.push(facts.duration);
+    } else if (mainEmotion && mainEmotion.key === 'senang') {
+      reflection = `Dari ceritamu tentang "${facts.snippet}", terasa banget ada rasa hangat dan antusias di sana.`;
     } else {
-      reflection = `Dari ceritamu tentang "${facts.snippet}", aku bisa kebayang beratnya situasimu.`;
+      reflection = `Dari ceritamu tentang "${facts.snippet}", aku paham situasi yang sedang kamu alami.`;
     }
 
     if (mainEmotion) {

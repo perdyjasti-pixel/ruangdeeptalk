@@ -146,51 +146,17 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (urlPath === '/api/ai-status' && req.method === 'GET') {
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({
-      aiEnabled: Boolean(GEMINI_API_KEY),
-      model: GEMINI_API_KEY ? GEMINI_MODEL : null
-    }));
+    await aiStatusHandler(req, res);
     return;
   }
 
   if (urlPath === '/api/respond' && req.method === 'POST') {
     try {
-      const payload = await readJsonBody(req);
-      const message = String(payload.message || '').trim();
-      if (!message) {
-        res.writeHead(400, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'Pesan kosong' }));
-        return;
-      }
-
-      const fallback = generateContextualReply(payload);
-      let result = null;
-      try {
-        result = await callGeminiReply(payload);
-      } catch {
-        result = null;
-      }
-
-      const responseData = result
-        ? {
-            reply: result.reply,
-            detectedFacts: fallback.detectedFacts,
-            mode: 'ai',
-            model: result.model
-          }
-        : {
-            reply: fallback.reply,
-            detectedFacts: fallback.detectedFacts,
-            mode: 'contextual'
-          };
-
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify(responseData));
+      req.body = await readJsonBody(req);
     } catch {
-      res.writeHead(400, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Permintaan tidak valid' }));
+      req.body = null;
     }
+    await respondHandler(req, res);
     return;
   }
 
