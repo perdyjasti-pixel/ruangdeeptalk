@@ -3,6 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { generateContextualReply } = require('./responder');
+const openaiChatHandler = require('./api/openai-chat');
 
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
@@ -129,6 +130,18 @@ const server = http.createServer(async (req, res) => {
   if (urlPath === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  if (urlPath === '/api/openai-chat') {
+    if (req.method === 'POST') {
+      try {
+        req.body = await readJsonBody(req);
+      } catch {
+        req.body = null;
+      }
+    }
+    await openaiChatHandler(req, res);
     return;
   }
 
