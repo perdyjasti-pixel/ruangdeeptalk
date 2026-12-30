@@ -259,7 +259,7 @@ function renderSuggestionChips(comp) {
     btn.type = 'button';
     btn.className = 'chip';
     btn.textContent = label;
-    btn.addEventListener('click', () => handleUserQuery(label, true));
+    btn.addEventListener('click', () => handleUserQuery(label, null));
     bar.appendChild(btn);
   });
 }
@@ -367,9 +367,10 @@ function appendUserBubble(text, vnMeta = null) {
   const audioHtml = vnMeta && vnMeta.audioUrl
     ? `<audio class="vn-audio" controls preload="metadata" src="${escapeHtml(vnMeta.audioUrl)}"></audio>`
     : '';
-  row.innerHTML = `<div class="bubble user">${badgeHtml}${audioHtml}<div>${escapeHtml(text)}</div></div>`;
+  row.innerHTML = `<div class="bubble user">${badgeHtml}${audioHtml}<div class="vn-text">${escapeHtml(text)}</div></div>`;
   log.appendChild(row);
   scrollChatBottom();
+  return row.querySelector('.vn-text');
 }
 
 function formatChatText(raw) {
@@ -543,7 +544,7 @@ function drawCards(compId, levelFilter = null, count = 3) {
   playBlip(560, 0.04);
 }
 
-async function fetchStoryReply(comp, card, text) {
+async function fetchStoryReply(comp, card, text, vnMeta = null) {
   const payload = {
     compId: comp.id,
     compName: comp.name,
@@ -552,6 +553,10 @@ async function fetchStoryReply(comp, card, text) {
     message: text,
     history: state.chatHistory.slice(-6)
   };
+  if (vnMeta && vnMeta.audioBase64) {
+    payload.audioBase64 = vnMeta.audioBase64;
+    payload.audioMimeType = vnMeta.audioMimeType || 'audio/webm';
+  }
 
   try {
     const res = await fetch('/api/respond', {
@@ -567,6 +572,13 @@ async function fetchStoryReply(comp, card, text) {
     // Fallback to client-side contextual responder when opened statically
   }
 
+  if (vnMeta && vnMeta.audioBase64 && !text) {
+    return {
+      reply: 'Maaf, voice note-mu belum berhasil terbaca karena koneksi terputus. Rekaman suaramu masih bisa diputar di atas—coba kirim ulang atau ketik ceritamu ya.',
+      detectedFacts: []
+    };
+  }
+
   if (window.RuangDeepTalkResponder) {
     return window.RuangDeepTalkResponder.generateContextualReply(payload);
   }
@@ -577,14 +589,15 @@ async function fetchStoryReply(comp, card, text) {
 }
 
 async function handleUserQuery(rawText, vnMeta = null) {
-  const text = rawText.trim();
-  if (!text) return;
+  const isVnAudio = Boolean(vnMeta && vnMeta.audioBase64);
+  const text = String(rawText || '').trim();
+  if (!text && !isVnAudio) return;
   const comp = getActiveComp();
 
-  appendUserBubble(text, vnMeta);
+  const initialBubbleText = text || 'Mendengarkan & membaca suaramu…';
+  const bubbleTextEl = appendUserBubble(initialBubbleText, vnMeta);
   document.getElementById('chatInput').value = '';
 
-  // Real story / question: always respond directly like ChatGPT/Claude with solutions
   const card = state.activeCard;
   const entry = {
     id: `ans_${Date.now()}`,
@@ -593,22 +606,37 @@ async function handleUserQuery(rawText, vnMeta = null) {
     code: vnMeta ? 'VN' : (card ? card.code : 'CERITA'),
     level: card ? card.level : 'BEBAS',
     question: vnMeta ? `Voice Note (${vnMeta.duration})` : (card ? card.q : 'Curhatan bebas malam ini'),
-    answer: text,
+    answer: text || `Voice Note (${vnMeta.duration})`,
     createdAt: new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
   };
   state.answers.unshift(entry);
-  state.chatHistory.push({ role: 'user', text });
+  const historyItem = { role: 'user', text: text || `[Voice Note ${vnMeta.duration}]` };
+  state.chatHistory.push(historyItem);
   saveState();
   updateCounts();
 
   const submitBtn = document.getElementById('chatSubmitBtn');
   submitBtn.disabled = true;
-  typeDialog('Sebentar ya, aku lagi mikirin jawaban & refleksi terbaik buat kamu…', false);
+  typeDialog(isVnAudio ? 'Sebentar ya, aku lagi mendengarkan voice note kamu…' : 'Sebentar ya, aku lagi mikirin jawaban & refleksi terbaik buat kamu…', false);
   const typingEl = appendTypingBubble(comp.name);
 
-  const result = await fetchStoryReply(comp, card, text);
+  const result = await fetchStoryReply(comp, card, text, vnMeta);
   if (typingEl && typingEl.parentNode) typingEl.parentNode.removeChild(typingEl);
   submitBtn.disabled = false;
+
+  if (vnMeta) {
+    const finalTranscript = (result && typeof result.transcript === 'string' && result.transcript.trim())
+      ? result.transcript.trim()
+      : text;
+    if (finalTranscript) {
+      if (bubbleTextEl) bubbleTextEl.textContent = finalTranscript;
+      entry.answer = finalTranscript;
+      historyItem.text = finalTranscript;
+      saveState();
+    } else if (bubbleTextEl) {
+      bubbleTextEl.textContent = `🎤 Voice Note (${vnMeta.duration || '00:01'})`;
+    }
+  }
 
   const replyText = result.reply;
   state.chatHistory.push({ role: 'assistant', text: replyText });
@@ -1074,6 +1102,40 @@ function releaseMediaStream() {
   }
 }
 
+function pickAudioMimeType() {
+  if (!window.MediaRecorder || typeof MediaRecorder.isTypeSupported !== 'function') return '';
+  const candidates = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/mp4',
+    'audio/ogg;codecs=opus',
+    'audio/ogg'
+  ];
+  for (const t of candidates) {
+    try {
+      if (MediaRecorder.isTypeSupported(t)) return t;
+    } catch {}
+  }
+  return '';
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve) => {
+    try {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = String(reader.result || '');
+        const idx = result.indexOf(',');
+        resolve(idx >= 0 ? result.slice(idx + 1) : '');
+      };
+      reader.onerror = () => resolve('');
+      reader.readAsDataURL(blob);
+    } catch {
+      resolve('');
+    }
+  });
+}
+
 async function startVoiceNote() {
   stopSpeech();
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1110,17 +1172,18 @@ async function startVoiceNote() {
     if (timer) timer.textContent = formatTimer(vnState.seconds);
   }, 1000);
 
-  // 1) Record REAL user voice via MediaRecorder
+  // 1) Record REAL user voice via MediaRecorder (sent directly to Gemini AI!)
   if (hasMedia) {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       vnState.mediaStream = stream;
-      const recorder = new MediaRecorder(stream);
+      const mimeType = pickAudioMimeType();
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       vnState.mediaRecorder = recorder;
       recorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) vnState.audioChunks.push(e.data);
       };
-      recorder.start();
+      recorder.start(250);
     } catch {
       showToast('Izinkan akses mikrofon di browser untuk merekam suaramu!');
       resetVnUi();
@@ -1128,7 +1191,7 @@ async function startVoiceNote() {
     }
   }
 
-  // 2) Live Speech-to-Text transcript (optional helper if supported)
+  // 2) Optional live Speech-to-Text preview (kept non-blocking; Gemini reads the real audio!)
   if (SpeechRec) {
     try {
       const rec = new SpeechRec();
@@ -1178,7 +1241,7 @@ function stopVoiceNote(sendAfter) {
     vnState.recognition = null;
   }
 
-  const finishSend = (audioUrl) => {
+  const finishSend = (audioUrl, audioBase64 = '', audioMimeType = '') => {
     releaseMediaStream();
     resetVnUi();
     if (!sendAfter) {
@@ -1186,21 +1249,36 @@ function stopVoiceNote(sendAfter) {
       showToast('VN dibatalkan');
       return;
     }
-    const finalMsg = transcript || 'Voice Note terkirim (suaramu terekam).';
-    handleUserQuery(finalMsg, { duration, audioUrl: audioUrl || '' });
+    if (!transcript && !audioBase64) {
+      showToast('Rekaman terlalu pendek / kosong. Coba rekam ulang ya!');
+      return;
+    }
+    handleUserQuery(transcript, {
+      duration,
+      audioUrl: audioUrl || '',
+      audioBase64: audioBase64 || '',
+      audioMimeType: audioMimeType || ''
+    });
   };
 
   if (vnState.mediaRecorder && vnState.mediaRecorder.state !== 'inactive') {
     const rec = vnState.mediaRecorder;
     vnState.mediaRecorder = null;
-    rec.onstop = () => {
+    rec.onstop = async () => {
       let audioUrl = '';
+      let audioBase64 = '';
+      const rawMime = rec.mimeType || 'audio/webm';
       if (sendAfter && vnState.audioChunks && vnState.audioChunks.length > 0) {
-        const blob = new Blob(vnState.audioChunks, { type: rec.mimeType || 'audio/webm' });
+        const blob = new Blob(vnState.audioChunks, { type: rawMime });
         audioUrl = URL.createObjectURL(blob);
+        if (blob.size > 0 && blob.size <= 3.5 * 1024 * 1024) {
+          audioBase64 = await blobToBase64(blob);
+        } else if (blob.size > 3.5 * 1024 * 1024) {
+          showToast('VN terlalu panjang (>3,5 MB). Rekam lebih singkat agar terbaca AI ya!');
+        }
       }
       vnState.audioChunks = [];
-      finishSend(audioUrl);
+      finishSend(audioUrl, audioBase64, rawMime);
     };
     try {
       rec.stop();

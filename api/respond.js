@@ -146,6 +146,52 @@ async function callOpenAiCompatChat(url, apiKey, model, payload, provider) {
   return { result: { reply: replyText, mode: 'ai', provider, model: data.model || model }, errorCode: null };
 }
 
+const ALLOWED_AUDIO_MIMES = new Set([
+  'audio/webm',
+  'audio/mp4',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/ogg',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/aac',
+  'audio/flac',
+  'audio/3gpp',
+  'audio/x-m4a',
+  'audio/m4a'
+]);
+
+function normalizeAudioMime(raw) {
+  const base = String(raw || '').split(';')[0].trim().toLowerCase();
+  if (ALLOWED_AUDIO_MIMES.has(base)) {
+    if (base === 'audio/m4a' || base === 'audio/x-m4a') return 'audio/mp4';
+    if (base === 'audio/mp3') return 'audio/mpeg';
+    if (base === 'audio/x-wav') return 'audio/wav';
+    return base;
+  }
+  return 'audio/webm';
+}
+
+function parseAudioJsonReply(rawText) {
+  const cleaned = String(rawText || '')
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  try {
+    const parsed = JSON.parse(cleaned);
+    if (parsed && typeof parsed === 'object' && typeof parsed.reply === 'string') {
+      return {
+        transcript: typeof parsed.transcript === 'string' ? parsed.transcript.trim() : '',
+        reply: parsed.reply.trim()
+      };
+    }
+  } catch {
+    // Fallback to raw text below
+  }
+  return { transcript: '', reply: String(rawText || '').trim() };
+}
+
 async function callGeminiReply(apiKey, payload) {
   const envModel = (process.env.GEMINI_MODEL || '').trim();
   const modelsToTry = envModel
@@ -153,7 +199,8 @@ async function callGeminiReply(apiKey, payload) {
     : ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
   const uniqueModels = [...new Set(modelsToTry)];
 
-  const { compName, topic, message, history } = payload;
+  const { compName, topic, message, history, audioBase64, audioMimeType } = payload;
+  const hasAudio = typeof audioBase64 === 'string' && audioBase64.length > 0;
   const contents = [];
   if (Array.isArray(history)) {
     for (const h of history.slice(-10)) {
@@ -164,11 +211,37 @@ async function callGeminiReply(apiKey, payload) {
       });
     }
   }
-  contents.push({ role: 'user', parts: [{ text: String(message || '').slice(0, MAX_MESSAGE_LEN) }] });
+
+  const userParts = [];
+  if (hasAudio) {
+    userParts.push({
+      inlineData: {
+        mimeType: normalizeAudioMime(audioMimeType),
+        data: audioBase64
+      }
+    });
+    const extraNote = String(message || '').trim();
+    userParts.push({
+      text: [
+        'Pengguna mengirim VOICE NOTE (rekaman suara asli di atas).',
+        '1. Dengarkan baik-baik dan tuliskan transkrip akurat bahasa Indonesia dari apa yang diucapkan pengguna ke field "transcript".',
+        '2. Jika suara hening, terlalu pelan, atau tidak terdengar kata-kata yang jelas, isi "transcript": "" lalu minta pengguna dengan ramah untuk berbicara sedikit lebih dekat ke mikrofon atau mengecek izin mic (jangan bercanda bilang tombol kepencet).',
+        '3. Jika ucapan terdengar jelas, tanggapi langsung isi ucapan/pertanyaan/cerita pengguna dengan hangat, natural, dan membantu di field "reply".',
+        extraNote ? `Catatan transkrip awal dari browser (boleh dikoreksi sesuai audio asli): "${extraNote.slice(0, 600)}"` : '',
+        'Balas HANYA dalam format JSON valid: {"transcript": "...", "reply": "..."}'
+      ].filter(Boolean).join('\n')
+    });
+  } else {
+    userParts.push({ text: String(message || '').slice(0, MAX_MESSAGE_LEN) });
+  }
+  contents.push({ role: 'user', parts: userParts });
 
   let lastErrorCode = 'GEMINI_ERROR';
   for (const model of uniqueModels) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const genConfig = { temperature: 0.8, maxOutputTokens: 850 };
+    if (hasAudio) genConfig.responseMimeType = 'application/json';
+
     const response = await fetch(url, {
       method: 'POST',
       headers: {
@@ -178,9 +251,9 @@ async function callGeminiReply(apiKey, payload) {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: buildSystemPrompt(compName, topic) }] },
         contents,
-        generationConfig: { temperature: 0.8, maxOutputTokens: 750 }
+        generationConfig: genConfig
       }),
-      signal: AbortSignal.timeout(18000)
+      signal: AbortSignal.timeout(25000)
     });
 
     const data = await response.json().catch(() => ({}));
@@ -192,12 +265,23 @@ async function callGeminiReply(apiKey, payload) {
       }
       return { result: null, errorCode: lastErrorCode };
     }
-    const replyText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    if (!replyText) {
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    if (!rawText) {
       lastErrorCode = 'empty_output';
       continue;
     }
-    return { result: { reply: replyText, mode: 'ai', provider: 'gemini', model }, errorCode: null };
+    if (hasAudio) {
+      const parsed = parseAudioJsonReply(rawText);
+      if (!parsed.reply) {
+        lastErrorCode = 'empty_output';
+        continue;
+      }
+      return {
+        result: { reply: parsed.reply, transcript: parsed.transcript, mode: 'ai', provider: 'gemini', model },
+        errorCode: null
+      };
+    }
+    return { result: { reply: rawText, mode: 'ai', provider: 'gemini', model }, errorCode: null };
   }
   return { result: null, errorCode: lastErrorCode };
 }
@@ -266,12 +350,25 @@ module.exports = async function handler(req, res) {
   }
 
   const message = String(payload.message || '').trim();
-  if (!message) {
+  const rawAudio = typeof payload.audioBase64 === 'string' ? payload.audioBase64.trim() : '';
+  const hasAudio = rawAudio.length > 0;
+  if (hasAudio && rawAudio.length > 5_500_000) {
+    sendJson(res, 413, { error: 'Ukuran voice note terlalu besar. Coba rekam maksimal 2–3 menit ya.' });
+    return;
+  }
+  if (!message && !hasAudio) {
     sendJson(res, 400, { error: 'Pesan kosong' });
     return;
   }
 
-  const fallback = generateContextualReply(payload);
+  const safePayload = {
+    ...payload,
+    message,
+    audioBase64: hasAudio ? rawAudio : '',
+    audioMimeType: hasAudio ? normalizeAudioMime(payload.audioMimeType) : ''
+  };
+
+  const fallback = generateContextualReply(safePayload);
   let result = null;
   let aiErrorCode = null;
 
@@ -284,8 +381,11 @@ module.exports = async function handler(req, res) {
   ].filter((c) => Boolean(c.key));
 
   for (const { key, envHint } of candidates) {
+    // Only send raw audio inlineData to Gemini; skip non-Gemini providers if there's no text transcript
+    const isGemini = key.startsWith('AIza') || key.startsWith('AQ.') || envHint === 'gemini';
+    if (hasAudio && !isGemini && !message) continue;
     try {
-      const attempt = await callByKeyPrefix(key, payload, envHint);
+      const attempt = await callByKeyPrefix(key, safePayload, envHint);
       if (attempt.result) {
         result = attempt.result;
         aiErrorCode = null;
@@ -298,12 +398,23 @@ module.exports = async function handler(req, res) {
   }
 
   if (result) {
-    sendJson(res, 200, {
+    const out = {
       reply: result.reply,
       detectedFacts: fallback.detectedFacts,
       mode: 'ai',
       provider: result.provider,
       model: result.model
+    };
+    if (typeof result.transcript === 'string' && result.transcript.length > 0) {
+      out.transcript = result.transcript;
+    }
+    sendJson(res, 200, out);
+  } else if (hasAudio && !message) {
+    sendJson(res, 200, {
+      reply: 'Maaf, voice note-mu barusan belum berhasil terbaca oleh server. Rekaman suaramu tetap tersimpan di atas—coba kirim ulang VN atau ketik singkat ceritamu ya!',
+      detectedFacts: [],
+      mode: 'contextual',
+      aiErrorCode
     });
   } else {
     sendJson(res, 200, {
