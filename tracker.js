@@ -1,18 +1,36 @@
 /*! Copyright (c) 2026 Perdy. All Rights Reserved. */
-/* Pelacak kunjungan ringan Ruang DeepTalk (localStorage + /api/track) */
+/* Pelacak kunjungan realtime Ruang DeepTalk (localStorage + /api/track heartbeat) */
 
 (function () {
   const STORE_KEY = 'rd_analytics_v1';
+  const SID_KEY = 'rd_session_id_v1';
+  const HEARTBEAT_MS = 20000;
+  const MAX_LOCAL_EVENTS = 20;
+
+  function getSessionId() {
+    try {
+      let sid = sessionStorage.getItem(SID_KEY);
+      if (!sid) {
+        sid = `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+        sessionStorage.setItem(SID_KEY, sid);
+      }
+      return sid;
+    } catch {
+      return `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    }
+  }
 
   function getWibDateParts(ts = Date.now()) {
     const wib = new Date(ts + 7 * 60 * 60 * 1000);
     const yyyy = wib.getUTCFullYear();
     const mm = String(wib.getUTCMonth() + 1).padStart(2, '0');
     const dd = String(wib.getUTCDate()).padStart(2, '0');
+    const hh = String(wib.getUTCHours()).padStart(2, '0');
     return {
       day: `${yyyy}-${mm}-${dd}`,
       month: `${yyyy}-${mm}`,
-      year: `${yyyy}`
+      year: `${yyyy}`,
+      hour: hh
     };
   }
 
@@ -43,27 +61,36 @@
   }
 
   function recordLocal(page, ref, device) {
+    const now = Date.now();
     let data = {
       total: 0,
       daily: {},
       monthly: {},
       yearly: {},
+      hourly: {},
       pages: {},
       referrers: {},
-      devices: { Mobile: 0, Desktop: 0 }
+      devices: { Mobile: 0, Desktop: 0 },
+      recentEvents: []
     };
     try {
       const raw = localStorage.getItem(STORE_KEY);
       if (raw) data = { ...data, ...JSON.parse(raw) };
     } catch {}
 
-    const { day, month, year } = getWibDateParts();
+    const { day, month, year, hour } = getWibDateParts(now);
     const refGroup = classifyReferrer(ref);
 
     data.total = (data.total || 0) + 1;
     inc(data.daily, day);
     inc(data.monthly, month);
     inc(data.yearly, year);
+    data.hourly = data.hourly || {};
+    if (!data.hourly[day]) data.hourly[day] = {};
+    inc(data.hourly[day], hour);
+    const dayKeys = Object.keys(data.hourly).sort();
+    while (dayKeys.length > 3) delete data.hourly[dayKeys.shift()];
+
     inc(data.pages, page);
     data.devices = data.devices || { Mobile: 0, Desktop: 0 };
     inc(data.devices, device);
@@ -72,8 +99,38 @@
       inc(data.referrers, refGroup);
     }
 
+    data.recentEvents = Array.isArray(data.recentEvents) ? data.recentEvents : [];
+    data.recentEvents.unshift({
+      id: `l_${now}_${Math.random().toString(36).slice(2, 6)}`,
+      page,
+      refGroup,
+      device,
+      country: '',
+      ts: now
+    });
+    if (data.recentEvents.length > MAX_LOCAL_EVENTS) {
+      data.recentEvents = data.recentEvents.slice(0, MAX_LOCAL_EVENTS);
+    }
+
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(data));
+    } catch {}
+  }
+
+  function sendEvent(payload) {
+    try {
+      const json = JSON.stringify(payload);
+      if (navigator.sendBeacon && payload.type === 'visit') {
+        const blob = new Blob([json], { type: 'application/json' });
+        navigator.sendBeacon('/api/track', blob);
+      } else {
+        fetch('/api/track', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: json,
+          keepalive: true
+        }).catch(() => {});
+      }
     } catch {}
   }
 
@@ -83,22 +140,15 @@
 
   const ref = document.referrer || '';
   const device = isMobileDevice() ? 'Mobile' : 'Desktop';
+  const sid = getSessionId();
 
   recordLocal(page, ref, device);
+  sendEvent({ type: 'visit', sid, page, referrer: ref, device });
 
-  // Send non-blocking event to /api/track
-  try {
-    const payload = JSON.stringify({ page, referrer: ref, device });
-    if (navigator.sendBeacon) {
-      const blob = new Blob([payload], { type: 'application/json' });
-      navigator.sendBeacon('/api/track', blob);
-    } else {
-      fetch('/api/track', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: payload,
-        keepalive: true
-      }).catch(() => {});
+  // Realtime heartbeat while visitor is actively viewing the site
+  setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      sendEvent({ type: 'heartbeat', sid, page, device });
     }
-  } catch {}
+  }, HEARTBEAT_MS);
 })();

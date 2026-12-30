@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Analisis Pengunjung — Ruang DeepTalk</title>
+  <title>Analisis Pengunjung Realtime — Ruang DeepTalk</title>
   <meta name="robots" content="noindex, nofollow">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f4c430' stroke='%230e1628' stroke-width='4'/%3E%3Ctext x='16' y='21' font-family='monospace' font-weight='700' font-size='14' text-anchor='middle' fill='%230e1628'%3ERD%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,7 +11,58 @@
   <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="pages.css">
   <style>
-    .wrap { max-width: 920px; }
+    .wrap { max-width: 960px; }
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: #14332a;
+      color: #7ee2a8;
+      border: 2px solid #7ee2a8;
+      padding: 4px 10px;
+      font-family: var(--font-px);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+    .live-pill.paused {
+      background: #2b2414;
+      color: var(--gold-hi);
+      border-color: var(--gold);
+    }
+    .live-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 8px #4ade80;
+      animation: livePulse 1.4s ease-in-out infinite;
+    }
+    .live-pill.paused .live-dot {
+      background: var(--gold);
+      box-shadow: none;
+      animation: none;
+    }
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+    .live-meta {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 12px;
+      color: #cbd5e1;
+      font-variant-numeric: tabular-nums;
+    }
     .toolbar {
       display: flex;
       flex-wrap: wrap;
@@ -46,10 +97,13 @@
     }
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
     }
-    @media (max-width: 720px) {
+    @media (max-width: 820px) {
+      .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 560px) {
       .kpi-grid { grid-template-columns: repeat(2, 1fr); }
     }
     .kpi-card {
@@ -57,7 +111,11 @@
       color: var(--ink);
       border: 3px solid var(--ink);
       box-shadow: 4px 4px 0 #000;
-      padding: 14px;
+      padding: 12px;
+    }
+    .kpi-card.online {
+      background: #ecfdf5;
+      border-color: #14532d;
     }
     .kpi-label {
       font-family: var(--font-px);
@@ -65,19 +123,35 @@
       font-weight: 700;
       color: var(--ink-soft);
       text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .kpi-online-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #16a34a;
+      animation: livePulse 1.4s ease-in-out infinite;
     }
     .kpi-val {
-      margin-top: 4px;
-      font-family: var(--font-px);
+      margin-top: 6px;
+      font-family: var(--font-body);
       font-size: 26px;
       font-weight: 700;
       line-height: 1.1;
       color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-val.page-name {
+      font-size: 15px;
+      line-height: 1.25;
     }
     .kpi-sub {
       margin-top: 4px;
       font-size: 11px;
       color: #475569;
+      font-variant-numeric: tabular-nums;
     }
     .chart-box {
       overflow-x: auto;
@@ -86,17 +160,17 @@
     .bar-chart {
       display: flex;
       align-items: flex-end;
-      gap: 8px;
+      gap: 6px;
       height: 220px;
       min-width: 100%;
-      padding: 20px 8px 28px;
+      padding: 22px 8px 30px;
       background: #0f182c;
       border: 3px solid var(--ink);
       position: relative;
     }
     .bar-col {
       flex: 1 1 0;
-      min-width: 24px;
+      min-width: 22px;
       height: 100%;
       display: flex;
       flex-direction: column;
@@ -105,11 +179,13 @@
       position: relative;
     }
     .bar-val {
-      font-family: var(--font-px);
+      font-family: var(--font-body);
       font-size: 10px;
+      font-weight: 700;
       color: var(--gold-hi);
       margin-bottom: 4px;
       white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }
     .bar-fill {
       width: 100%;
@@ -117,7 +193,10 @@
       min-height: 3px;
       background: linear-gradient(180deg, #ffe58a 0%, #f4c430 60%, #c99a12 100%);
       border: 2px solid var(--ink);
-      transition: height 0.25s ease;
+      transition: height 0.3s ease;
+    }
+    .bar-fill.hourly {
+      background: linear-gradient(180deg, #86efac 0%, #22c55e 65%, #15803d 100%);
     }
     .bar-fill.zero {
       background: #273759;
@@ -126,10 +205,11 @@
     .bar-label {
       position: absolute;
       bottom: -22px;
-      font-family: var(--font-px);
+      font-family: var(--font-body);
       font-size: 10px;
       color: #cbd5e1;
       white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }
     .split-grid {
       display: grid;
@@ -151,6 +231,7 @@
       font-size: 13px;
       font-weight: 500;
       margin-bottom: 4px;
+      font-variant-numeric: tabular-nums;
     }
     .pct-track {
       width: 100%;
@@ -166,6 +247,55 @@
     }
     .pct-fill.sky { background: #2c6fb8; }
     .pct-fill.coral { background: #d9485f; }
+    .pct-fill.amber { background: #d97706; }
+    .feed-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+      max-height: 290px;
+      overflow-y: auto;
+    }
+    .feed-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      background: #ede6d3;
+      border: 2px solid var(--ink);
+      font-size: 12.5px;
+    }
+    .feed-item.new-flash {
+      animation: feedFlash 1.2s ease;
+    }
+    @keyframes feedFlash {
+      0% { background: #bbf7d0; }
+      100% { background: #ede6d3; }
+    }
+    .feed-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .feed-badge {
+      padding: 2px 6px;
+      border: 1.5px solid var(--ink);
+      font-size: 11px;
+      font-weight: 700;
+      background: #fff;
+    }
+    .feed-badge.mobile { background: #dbeafe; color: #1e3a8a; }
+    .feed-badge.desktop { background: #fef3c7; color: #78350f; }
+    .feed-badge.country { background: #dcfce7; color: #14532d; }
+    .feed-time {
+      font-size: 11.5px;
+      color: #475569;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
     .empty-msg {
       padding: 12px;
       background: #ede6d3;
@@ -175,12 +305,13 @@
     }
     .table-wrap {
       overflow-x: auto;
-      margin-top: 8px;
+      margin-top: 10px;
     }
     table {
       width: 100%;
       border-collapse: collapse;
       font-size: 13px;
+      font-variant-numeric: tabular-nums;
     }
     th, td {
       border: 2px solid var(--ink);
@@ -243,22 +374,35 @@
 
     <main>
       <section class="hero">
-        <h1>Presentasi Analisis Pengunjung</h1>
-        <p>Pantau kunjungan situs <strong>www.ruangdeeptalk.my.id</strong> per hari, per bulan, dan per tahun beserta persentase halaman, sumber trafik, dan perangkat.</p>
+        <div class="hero-top">
+          <h1>Presentasi Analisis Pengunjung</h1>
+          <span id="livePill" class="live-pill">
+            <span class="live-dot"></span>
+            <span id="livePillText">LIVE REALTIME</span>
+          </span>
+        </div>
+        <p>Pantau kunjungan situs <strong>www.ruangdeeptalk.my.id</strong> secara langsung (realtime) per jam, harian, bulanan, dan tahunan lengkap dengan jumlah pengunjung online &amp; aktivitas terbaru.</p>
+        <div class="live-meta">
+          <span>🕒 Diperbarui: <strong id="lastUpdatedText">-</strong></span>
+          <span>⏱ Refresh otomatis: <strong id="countdownText">5 dtk</strong></span>
+          <span>📅 Tanggal WIB: <strong id="wibDateText">-</strong></span>
+        </div>
       </section>
 
       <div id="modeBanner" class="mode-banner">
-        <strong>Mode Data Asli:</strong> menampilkan gabungan kunjungan yang tercatat di browser ini (<code>localStorage</code>) dan memori server sementara (<code>/api/track</code>). Untuk pencatatan global 100% permanen lintas semua pengunjung dunia, kamu bisa menambahkan <strong>Google Analytics 4</strong> gratis (<code>G-XXXXXXXXXX</code>).
+        <strong>Mode Data Asli (Realtime):</strong> panel ini memperbarui otomatis tiap <strong>5 detik</strong> dari <code>/api/track</code> dan langsung sinkron instan antar-tab via <code>localStorage</code>. Catatan: memori server Vercel bersifat sementara saat instance restart; untuk riwayat global 100% permanen, kamu bisa tambahkan <strong>Google Analytics 4</strong> gratis (<code>G-XXXXXXXXXX</code>).
       </div>
 
       <section class="toolbar" aria-label="Kontrol periode dan data">
         <div class="tab-group" role="tablist" aria-label="Periode analisis">
           <button type="button" class="tab-btn active" data-period="daily">Harian (14 Hari)</button>
+          <button type="button" class="tab-btn" data-period="hourly">Per Jam (Hari Ini)</button>
           <button type="button" class="tab-btn" data-period="monthly">Bulanan (12 Bulan)</button>
           <button type="button" class="tab-btn" data-period="yearly">Tahunan</button>
         </div>
         <div class="tab-group">
-          <button type="button" id="btnToggleMode" class="tab-btn demo" title="Beralih antara Data Asli dan Contoh Simulasi">Lihat Contoh Simulasi</button>
+          <button type="button" id="btnToggleLive" class="action-btn ghost">⏸ Jeda LIVE</button>
+          <button type="button" id="btnToggleMode" class="tab-btn demo" title="Beralih antara Data Asli dan Contoh Simulasi">Lihat Simulasi</button>
           <button type="button" id="btnRefresh" class="action-btn ghost">↻ Refresh</button>
           <button type="button" id="btnExportCsv" class="action-btn">⬇ Export CSV</button>
         </div>
@@ -266,10 +410,15 @@
 
       <!-- KPI Cards -->
       <section class="kpi-grid" aria-label="Ringkasan kunjungan">
+        <div class="kpi-card online">
+          <div class="kpi-label"><span class="kpi-online-dot"></span> Online Sekarang</div>
+          <div id="kpiOnline" class="kpi-val">0</div>
+          <div class="kpi-sub">Aktif 60 dtk terakhir</div>
+        </div>
         <div class="kpi-card">
           <div class="kpi-label">Total Kunjungan</div>
           <div id="kpiTotal" class="kpi-val">0</div>
-          <div id="kpiTotalSub" class="kpi-sub">Semua waktu</div>
+          <div id="kpiTotalSub" class="kpi-sub">Data tercatat</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Hari Ini</div>
@@ -283,8 +432,16 @@
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Halaman Terpopuler</div>
-          <div id="kpiTopPage" class="kpi-val" style="font-size:18px;">-</div>
+          <div id="kpiTopPage" class="kpi-val page-name">-</div>
           <div id="kpiTopPagePct" class="kpi-sub">0% dari total</div>
+        </div>
+      </section>
+
+      <!-- Live Activity Feed -->
+      <section class="card">
+        <h2>Aktivitas Pengunjung Terbaru (Realtime)</h2>
+        <div id="liveFeed" class="feed-list">
+          <div class="empty-msg">Menunggu aktivitas pengunjung terbaru… Buka beranda atau artikel di tab lain untuk melihatnya muncul otomatis!</div>
         </div>
       </section>
 
@@ -320,9 +477,15 @@
         </div>
       </section>
 
-      <section class="card">
-        <h2>Perangkat Pengunjung (HP vs Laptop)</h2>
-        <div id="deviceBreakdown" class="pct-list"></div>
+      <section class="split-grid">
+        <div class="card">
+          <h2>Perangkat Pengunjung (HP vs Laptop)</h2>
+          <div id="deviceBreakdown" class="pct-list"></div>
+        </div>
+        <div class="card">
+          <h2>Negara Pengunjung</h2>
+          <div id="countryBreakdown" class="pct-list"></div>
+        </div>
       </section>
     </main>
 
@@ -341,9 +504,15 @@
 
   <script>
     const STORE_KEY = 'rd_analytics_v1';
+    const POLL_SECONDS = 5;
     let currentPeriod = 'daily';
     let isDemoMode = false;
+    let liveActive = true;
+    let countdown = POLL_SECONDS;
     let activeDataset = null;
+    let knownEventIds = new Set();
+    let firstFeedRender = true;
+    let isFetching = false;
 
     const PAGE_LABELS = {
       '/': 'Beranda (Chat Psikologi)',
@@ -353,9 +522,23 @@
       '/contact.html': 'Kontak'
     };
 
-    function getWibToday() {
-      const wib = new Date(Date.now() + 7 * 60 * 60 * 1000);
-      return wib;
+    const COUNTRY_LABELS = {
+      ID: '🇮🇩 Indonesia',
+      MY: '🇲🇾 Malaysia',
+      SG: '🇸🇬 Singapura',
+      US: '🇺🇸 Amerika Serikat',
+      JP: '🇯🇵 Jepang',
+      AU: '🇦🇺 Australia',
+      GB: '🇬🇧 Inggris',
+      NL: '🇳🇱 Belanda',
+      DE: '🇩🇪 Jerman',
+      TW: '🇹🇼 Taiwan',
+      HK: '🇭🇰 Hong Kong',
+      KR: '🇰🇷 Korea Selatan'
+    };
+
+    function getWibNow() {
+      return new Date(Date.now() + 7 * 60 * 60 * 1000);
     }
 
     function fmtDay(d) {
@@ -371,8 +554,47 @@
       return `${y}-${m}`;
     }
 
+    function fmtWibClock(ts = Date.now()) {
+      const d = new Date(ts + 7 * 60 * 60 * 1000);
+      const hh = String(d.getUTCHours()).padStart(2, '0');
+      const mm = String(d.getUTCMinutes()).padStart(2, '0');
+      const ss = String(d.getUTCSeconds()).padStart(2, '0');
+      return `${hh}:${mm}:${ss} WIB`;
+    }
+
+    function timeAgo(ts) {
+      const diff = Math.max(0, Math.floor((Date.now() - Number(ts || 0)) / 1000));
+      if (diff < 5) return 'baru saja';
+      if (diff < 60) return `${diff} dtk lalu`;
+      const m = Math.floor(diff / 60);
+      if (m < 60) return `${m} mnt lalu`;
+      const h = Math.floor(m / 60);
+      if (h < 24) return `${h} jam lalu`;
+      return `${Math.floor(h / 24)} hari lalu`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
     function getEmptyStats() {
-      return { total: 0, daily: {}, monthly: {}, yearly: {}, pages: {}, referrers: {}, devices: { Mobile: 0, Desktop: 0 } };
+      return {
+        total: 0,
+        onlineNow: 0,
+        daily: {},
+        monthly: {},
+        yearly: {},
+        hourlyToday: {},
+        pages: {},
+        referrers: {},
+        devices: { Mobile: 0, Desktop: 0 },
+        countries: {},
+        recentEvents: []
+      };
     }
 
     function mergeMaps(a = {}, b = {}) {
@@ -387,10 +609,32 @@
       try {
         const raw = localStorage.getItem(STORE_KEY);
         if (!raw) return getEmptyStats();
-        return { ...getEmptyStats(), ...JSON.parse(raw) };
+        const parsed = JSON.parse(raw);
+        const todayKey = fmtDay(getWibNow());
+        const hourlyToday = (parsed.hourly && parsed.hourly[todayKey]) ? parsed.hourly[todayKey] : {};
+        return {
+          ...getEmptyStats(),
+          ...parsed,
+          hourlyToday,
+          recentEvents: Array.isArray(parsed.recentEvents) ? parsed.recentEvents : []
+        };
       } catch {
         return getEmptyStats();
       }
+    }
+
+    function mergeRecentEvents(localEvents, serverEvents) {
+      const seen = new Set();
+      const combined = [];
+      for (const ev of [...(serverEvents || []), ...(localEvents || [])]) {
+        if (!ev || !ev.ts) continue;
+        const key = ev.id || `${ev.page}_${ev.device}_${Math.floor(ev.ts / 2000)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        combined.push(ev);
+      }
+      combined.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      return combined.slice(0, 20);
     }
 
     async function loadRealStats() {
@@ -405,19 +649,23 @@
       } catch {}
 
       const merged = {
+        onlineNow: server.onlineNow || 0,
         daily: mergeMaps(local.daily, server.daily),
         monthly: mergeMaps(local.monthly, server.monthly),
         yearly: mergeMaps(local.yearly, server.yearly),
+        hourlyToday: mergeMaps(local.hourlyToday, server.hourlyToday),
         pages: mergeMaps(local.pages, server.pages),
         referrers: mergeMaps(local.referrers, server.referrers),
-        devices: mergeMaps(local.devices, server.devices)
+        devices: mergeMaps(local.devices, server.devices),
+        countries: mergeMaps({}, server.countries),
+        recentEvents: mergeRecentEvents(local.recentEvents, server.recentEvents)
       };
       merged.total = Object.values(merged.daily).reduce((s, n) => s + n, 0);
       return merged;
     }
 
     function buildDemoStats() {
-      const today = getWibToday();
+      const today = getWibNow();
       const daily = {};
       const sample = [18, 24, 31, 27, 42, 55, 49, 63, 71, 68, 84, 92, 108, 126];
       for (let i = 13; i >= 0; i--) {
@@ -430,18 +678,25 @@
         const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - i, 1));
         monthly[fmtMonth(d)] = mVals[11 - i];
       }
+      const hourlyToday = {};
+      const curH = today.getUTCHours();
+      for (let h = 0; h <= curH; h++) {
+        hourlyToday[String(h).padStart(2, '0')] = Math.max(0, Math.round(Math.sin((h / 24) * Math.PI) * 14) + ((h * 3) % 5));
+      }
       const yNow = today.getUTCFullYear();
       const yearly = {
         [String(yNow - 2)]: 1840,
         [String(yNow - 1)]: 4920,
         [String(yNow)]: 7775
       };
-      const total = Object.values(daily).reduce((s, n) => s + n, 0);
+      const now = Date.now();
       return {
         total: yearly[String(yNow)],
+        onlineNow: 4 + (Math.floor(now / 15000) % 3),
         daily,
         monthly,
         yearly,
+        hourlyToday,
         pages: {
           '/': 3920,
           '/artikel.html': 2410,
@@ -456,17 +711,28 @@
           'Instagram': 840,
           'Langsung': 715
         },
-        devices: {
-          Mobile: 5890,
-          Desktop: 1885
-        }
+        devices: { Mobile: 5890, Desktop: 1885 },
+        countries: { ID: 6820, MY: 490, SG: 280, US: 185 },
+        recentEvents: [
+          { id: 'd1', page: '/', refGroup: 'Google Search', device: 'Mobile', country: 'ID', ts: now - 6000 },
+          { id: 'd2', page: '/artikel.html', refGroup: 'WhatsApp', device: 'Mobile', country: 'ID', ts: now - 38000 },
+          { id: 'd3', page: '/', refGroup: 'Langsung', device: 'Desktop', country: 'MY', ts: now - 95000 },
+          { id: 'd4', page: '/about.html', refGroup: 'Instagram', device: 'Mobile', country: 'ID', ts: now - 160000 }
+        ]
       };
     }
 
     function getSeries(stats, period) {
-      const today = getWibToday();
+      const today = getWibNow();
       const items = [];
-      if (period === 'daily') {
+      if (period === 'hourly') {
+        const curH = today.getUTCHours();
+        const hourly = stats.hourlyToday || {};
+        for (let h = 0; h <= Math.max(curH, 0); h++) {
+          const hh = String(h).padStart(2, '0');
+          items.push({ key: `${hh}:00 WIB`, label: hh, value: hourly[hh] || 0 });
+        }
+      } else if (period === 'daily') {
         for (let i = 13; i >= 0; i--) {
           const d = new Date(today.getTime() - i * 86400000);
           const key = fmtDay(d);
@@ -489,17 +755,17 @@
       return items;
     }
 
-    function renderPctList(elId, mapObj, colorClass = '') {
+    function renderPctList(elId, mapObj, colorClass = '', labelMap = PAGE_LABELS) {
       const wrap = document.getElementById(elId);
       const entries = Object.entries(mapObj || {}).sort((a, b) => b[1] - a[1]);
       const sum = entries.reduce((s, [, v]) => s + v, 0);
       if (!entries.length || sum === 0) {
-        wrap.innerHTML = '<div class="empty-msg">Belum ada data tercatat. Buka beberapa halaman web lalu klik <strong>Refresh</strong>.</div>';
+        wrap.innerHTML = '<div class="empty-msg">Belum ada data tercatat.</div>';
         return;
       }
       wrap.innerHTML = entries.map(([key, val]) => {
         const pct = ((val / sum) * 100).toFixed(1);
-        const label = PAGE_LABELS[key] || key;
+        const label = escapeHtml(labelMap[key] || key);
         return `
           <div>
             <div class="pct-row-head">
@@ -514,12 +780,52 @@
       }).join('');
     }
 
+    function renderLiveFeed(events) {
+      const wrap = document.getElementById('liveFeed');
+      if (!Array.isArray(events) || events.length === 0) {
+        wrap.innerHTML = '<div class="empty-msg">Belum ada aktivitas terbaru. Buka halaman beranda atau artikel di tab lain — otomatis muncul di sini!</div>';
+        return;
+      }
+
+      const nextIds = new Set();
+      wrap.innerHTML = events.map((ev) => {
+        const id = ev.id || `${ev.ts}_${ev.page}`;
+        nextIds.add(id);
+        const isNew = !firstFeedRender && !knownEventIds.has(id);
+        const pageLabel = PAGE_LABELS[ev.page] || ev.page || '/';
+        const devClass = ev.device === 'Mobile' ? 'mobile' : 'desktop';
+        const devLabel = ev.device === 'Mobile' ? '📱 HP' : '💻 Laptop';
+        const refLabel = ev.refGroup || 'Langsung';
+        const countryHtml = ev.country
+          ? `<span class="feed-badge country">${escapeHtml(COUNTRY_LABELS[ev.country] || ev.country)}</span>`
+          : '';
+        return `
+          <div class="feed-item ${isNew ? 'new-flash' : ''}">
+            <div class="feed-left">
+              <strong>${escapeHtml(pageLabel)}</strong>
+              <span class="feed-badge ${devClass}">${devLabel}</span>
+              <span class="feed-badge">${escapeHtml(refLabel)}</span>
+              ${countryHtml}
+            </div>
+            <span class="feed-time">${timeAgo(ev.ts)}</span>
+          </div>
+        `;
+      }).join('');
+
+      knownEventIds = nextIds;
+      firstFeedRender = false;
+    }
+
     function renderDashboard(stats) {
       activeDataset = stats;
-      const todayKey = fmtDay(getWibToday());
+      const todayKey = fmtDay(getWibNow());
       const dailySeries = getSeries(stats, 'daily');
       const dailySum = dailySeries.reduce((s, i) => s + i.value, 0);
 
+      document.getElementById('wibDateText').textContent = todayKey;
+      document.getElementById('lastUpdatedText').textContent = fmtWibClock();
+
+      document.getElementById('kpiOnline').textContent = (stats.onlineNow || 0).toLocaleString('id-ID');
       document.getElementById('kpiTotal').textContent = (stats.total || 0).toLocaleString('id-ID');
       document.getElementById('kpiTotalSub').textContent = isDemoMode ? 'Angka simulasi' : 'Data tercatat';
       document.getElementById('kpiToday').textContent = (stats.daily[todayKey] || 0).toLocaleString('id-ID');
@@ -539,6 +845,7 @@
 
       const titles = {
         daily: 'Grafik Kunjungan Harian (14 Hari Terakhir)',
+        hourly: `Grafik Kunjungan Per Jam (${todayKey} WIB)`,
         monthly: 'Grafik Kunjungan Bulanan (12 Bulan Terakhir)',
         yearly: 'Grafik Kunjungan Tahunan'
       };
@@ -552,11 +859,12 @@
       chart.innerHTML = series.map((item) => {
         const pctHeight = Math.round((item.value / maxVal) * 100);
         const share = periodSum > 0 ? ((item.value / periodSum) * 100).toFixed(1) : '0.0';
+        const extraClass = item.value === 0 ? 'zero' : (currentPeriod === 'hourly' ? 'hourly' : '');
         return `
-          <div class="bar-col" title="${item.key}: ${item.value} kunjungan (${share}%)">
+          <div class="bar-col" title="${escapeHtml(item.key)}: ${item.value} kunjungan (${share}%)">
             <span class="bar-val">${item.value}</span>
-            <div class="bar-fill ${item.value === 0 ? 'zero' : ''}" style="height:${Math.max(2, pctHeight)}%"></div>
-            <span class="bar-label">${item.label}</span>
+            <div class="bar-fill ${extraClass}" style="height:${Math.max(2, pctHeight)}%"></div>
+            <span class="bar-label">${escapeHtml(item.label)}</span>
           </div>
         `;
       }).join('');
@@ -566,33 +874,61 @@
         const share = periodSum > 0 ? ((item.value / periodSum) * 100).toFixed(1) : '0.0';
         return `
           <tr>
-            <td>${item.key}</td>
+            <td>${escapeHtml(item.key)}</td>
             <td><strong>${item.value.toLocaleString('id-ID')}</strong></td>
             <td>${share}%</td>
           </tr>
         `;
       }).join('');
 
-      renderPctList('pageBreakdown', stats.pages, '');
-      renderPctList('refBreakdown', stats.referrers, 'sky');
-      renderPctList('deviceBreakdown', stats.devices, 'coral');
+      renderLiveFeed(stats.recentEvents);
+      renderPctList('pageBreakdown', stats.pages, '', PAGE_LABELS);
+      renderPctList('refBreakdown', stats.referrers, 'sky', {});
+      renderPctList('deviceBreakdown', stats.devices, 'coral', {});
+      renderPctList('countryBreakdown', stats.countries, 'amber', COUNTRY_LABELS);
     }
 
     async function refresh() {
-      const banner = document.getElementById('modeBanner');
-      const toggleBtn = document.getElementById('btnToggleMode');
-      if (isDemoMode) {
-        banner.className = 'mode-banner demo';
-        banner.innerHTML = '<strong>Mode Contoh Simulasi:</strong> angka di layar ini hanya <strong>contoh presentasi</strong> untuk melihat bentuk grafik Harian/Bulanan/Tahunan. Klik <strong>Kembali ke Data Asli</strong> untuk melihat kunjungan nyata.';
-        toggleBtn.textContent = 'Kembali ke Data Asli';
-        toggleBtn.classList.add('active');
-        renderDashboard(buildDemoStats());
+      if (isFetching) return;
+      isFetching = true;
+      try {
+        const banner = document.getElementById('modeBanner');
+        const toggleBtn = document.getElementById('btnToggleMode');
+        if (isDemoMode) {
+          banner.className = 'mode-banner demo';
+          banner.innerHTML = '<strong>Mode Contoh Simulasi:</strong> angka di layar ini hanya <strong>contoh presentasi</strong> untuk melihat grafik Realtime, Per Jam, Harian, Bulanan, dan Tahunan. Klik <strong>Data Asli</strong> untuk kembali ke kunjungan nyata.';
+          toggleBtn.textContent = 'Data Asli';
+          toggleBtn.classList.add('active');
+          renderDashboard(buildDemoStats());
+        } else {
+          banner.className = 'mode-banner';
+          banner.innerHTML = '<strong>Mode Data Asli (Realtime):</strong> panel ini memperbarui otomatis tiap <strong>5 detik</strong> dari <code>/api/track</code> dan langsung sinkron instan antar-tab via <code>localStorage</code>. Catatan: memori server Vercel bersifat sementara saat instance restart; untuk riwayat global 100% permanen, gunakan <strong>Google Analytics 4</strong> gratis (<code>G-XXXXXXXXXX</code>).';
+          toggleBtn.textContent = 'Lihat Simulasi';
+          toggleBtn.classList.remove('active');
+          renderDashboard(await loadRealStats());
+        }
+      } finally {
+        isFetching = false;
+        countdown = POLL_SECONDS;
+        updateLiveUi();
+      }
+    }
+
+    function updateLiveUi() {
+      const pill = document.getElementById('livePill');
+      const pillText = document.getElementById('livePillText');
+      const toggleLive = document.getElementById('btnToggleLive');
+      const cdText = document.getElementById('countdownText');
+      if (liveActive) {
+        pill.classList.remove('paused');
+        pillText.textContent = isDemoMode ? 'LIVE (SIMULASI)' : 'LIVE REALTIME';
+        toggleLive.textContent = '⏸ Jeda LIVE';
+        cdText.textContent = `${countdown} dtk`;
       } else {
-        banner.className = 'mode-banner';
-        banner.innerHTML = '<strong>Mode Data Asli:</strong> menampilkan kunjungan yang tercatat di browser ini (<code>localStorage</code>) dan memori server sementara (<code>/api/track</code>). Untuk pencatatan global 100% permanen lintas semua pengunjung dunia, gunakan <strong>Google Analytics 4</strong> gratis (<code>G-XXXXXXXXXX</code>).';
-        toggleBtn.textContent = 'Lihat Contoh Simulasi';
-        toggleBtn.classList.remove('active');
-        renderDashboard(await loadRealStats());
+        pill.classList.add('paused');
+        pillText.textContent = 'DIJEDA';
+        toggleLive.textContent = '▶ Lanjut LIVE';
+        cdText.textContent = 'dijeda';
       }
     }
 
@@ -603,7 +939,7 @@
       const rows = ['Periode,Kunjungan,Persentase'];
       series.forEach((item) => {
         const pct = sum > 0 ? ((item.value / sum) * 100).toFixed(1) : '0.0';
-        rows.push(`${item.key},${item.value},${pct}%`);
+        rows.push(`"${item.key}",${item.value},${pct}%`);
       });
       const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -627,12 +963,45 @@
 
     document.getElementById('btnToggleMode').addEventListener('click', () => {
       isDemoMode = !isDemoMode;
+      firstFeedRender = true;
+      knownEventIds.clear();
       refresh();
+    });
+
+    document.getElementById('btnToggleLive').addEventListener('click', () => {
+      liveActive = !liveActive;
+      countdown = POLL_SECONDS;
+      updateLiveUi();
     });
 
     document.getElementById('btnRefresh').addEventListener('click', refresh);
     document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
 
+    // Instant cross-tab sync when user opens another page on the same browser
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORE_KEY && !isDemoMode) {
+        refresh();
+      }
+    });
+
+    // Realtime 1-second tick for countdown & auto-refresh every 5 seconds
+    setInterval(() => {
+      if (!liveActive || document.visibilityState !== 'visible') return;
+      countdown -= 1;
+      if (countdown <= 0) {
+        refresh();
+      } else {
+        updateLiveUi();
+      }
+    }, 1000);
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && liveActive) {
+        refresh();
+      }
+    });
+
+    updateLiveUi();
     refresh();
   </script>
   <script defer src="chatbot.js"></script>
