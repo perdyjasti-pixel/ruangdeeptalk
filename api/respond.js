@@ -4,34 +4,18 @@
  */
 
 const { generateContextualReply } = require('../responder');
+const { getClientIp, isAllowedOrigin, applyApiSecurityHeaders, createRateLimiter } = require('./_guard');
 
-const RATE_MINUTE_LIMIT = 20;
-const RATE_HOUR_LIMIT = 80;
 const MAX_MESSAGE_LEN = 2000;
-const rateBuckets = globalThis.__RD_RESPOND_RATE__ || new Map();
-globalThis.__RD_RESPOND_RATE__ = rateBuckets;
-
-function getClientIp(req) {
-  const fwd = req.headers && req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
-  return req.socket?.remoteAddress || 'unknown';
-}
-
-function checkRateLimit(ip) {
-  const now = Date.now();
-  const oneMinAgo = now - 60 * 1000;
-  const oneHourAgo = now - 60 * 60 * 1000;
-  const list = (rateBuckets.get(ip) || []).filter((t) => t > oneHourAgo);
-  if (list.filter((t) => t > oneMinAgo).length >= RATE_MINUTE_LIMIT) {
-    return { allowed: false, retryAfter: 60 };
-  }
-  if (list.length >= RATE_HOUR_LIMIT) {
-    return { allowed: false, retryAfter: 300 };
-  }
-  list.push(now);
-  rateBuckets.set(ip, list);
-  return { allowed: true };
-}
+const checkRateLimit = createRateLimiter({
+  name: 'respond',
+  burstLimit: 5,
+  burstWindowMs: 10 * 1000,
+  minuteLimit: 20,
+  hourLimit: 80,
+  banMs: 5 * 60 * 1000,
+  maxIps: 3000
+});
 
 function buildSystemPrompt(compName, topic) {
   return [
@@ -329,15 +313,26 @@ function sendJson(res, status, payload, extraHeaders = {}) {
 }
 
 module.exports = async function handler(req, res) {
+  applyApiSecurityHeaders(res, 'no-store');
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
+    return;
+  }
+
+  if (!isAllowedOrigin(req)) {
+    sendJson(res, 403, { error: 'Origin tidak diizinkan' });
     return;
   }
 
   const ip = getClientIp(req);
   const limit = checkRateLimit(ip);
   if (!limit.allowed) {
-    sendJson(res, 429, { error: 'Terlalu banyak pesan dalam waktu singkat. Tunggu sebentar lalu coba lagi ya.' }, { 'Retry-After': String(limit.retryAfter) });
+    sendJson(
+      res,
+      429,
+      { error: limit.reason || 'Terlalu banyak pesan dalam waktu singkat. Tunggu sebentar lalu coba lagi ya.' },
+      { 'Retry-After': String(limit.retryAfter) }
+    );
     return;
   }
 

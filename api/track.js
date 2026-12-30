@@ -1,8 +1,31 @@
 /*! Copyright (c) 2026 Perdy. All Rights Reserved. */
 /* Realtime visitor tracker API for Vercel Serverless (POST visit/heartbeat, GET live stats) */
 
+const { getClientIp, isAllowedOrigin, applyApiSecurityHeaders, createRateLimiter } = require('./_guard');
+
 const ONLINE_TTL_MS = 60 * 1000;
 const MAX_RECENT = 20;
+const MAX_SESSIONS = 500;
+const MAX_MAP_KEYS = 80;
+
+const checkPostLimit = createRateLimiter({
+  name: 'track_post',
+  burstLimit: 12,
+  burstWindowMs: 10 * 1000,
+  minuteLimit: 40,
+  hourLimit: 300,
+  banMs: 2 * 60 * 1000,
+  maxIps: 3000
+});
+const checkGetLimit = createRateLimiter({
+  name: 'track_get',
+  burstLimit: 10,
+  burstWindowMs: 10 * 1000,
+  minuteLimit: 45,
+  hourLimit: 900,
+  banMs: 60 * 1000,
+  maxIps: 3000
+});
 
 const store = globalThis.__RD_ANALYTICS_STORE__ || {
   total: 0,
@@ -51,7 +74,8 @@ function classifyReferrer(ref) {
   return 'Lainnya';
 }
 
-function inc(obj, key) {
+function inc(obj, key, maxKeys = MAX_MAP_KEYS) {
+  if (!(key in obj) && Object.keys(obj).length >= maxKeys) return;
   obj[key] = (obj[key] || 0) + 1;
 }
 
@@ -59,6 +83,13 @@ function pruneSessions(now = Date.now()) {
   const cutoff = now - ONLINE_TTL_MS;
   for (const [sid, info] of Object.entries(store.activeSessions)) {
     if (!info || info.ts < cutoff) delete store.activeSessions[sid];
+  }
+  const keys = Object.keys(store.activeSessions);
+  if (keys.length > MAX_SESSIONS) {
+    keys.sort((a, b) => (store.activeSessions[a]?.ts || 0) - (store.activeSessions[b]?.ts || 0));
+    while (keys.length > MAX_SESSIONS) {
+      delete store.activeSessions[keys.shift()];
+    }
   }
 }
 
@@ -87,9 +118,16 @@ function buildPublicStats() {
 }
 
 module.exports = function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
+  applyApiSecurityHeaders(res, 'no-store');
+  const ip = getClientIp(req);
 
   if (req.method === 'GET') {
+    const limit = checkGetLimit(ip);
+    if (!limit.allowed) {
+      res.setHeader('Retry-After', String(limit.retryAfter));
+      res.status(429).json({ error: limit.reason });
+      return;
+    }
     res.status(200).json({
       source: 'server-memory-realtime',
       stats: buildPublicStats()
@@ -98,6 +136,16 @@ module.exports = function handler(req, res) {
   }
 
   if (req.method === 'POST') {
+    if (!isAllowedOrigin(req)) {
+      res.status(403).json({ error: 'Origin tidak diizinkan' });
+      return;
+    }
+    const limit = checkPostLimit(ip);
+    if (!limit.allowed) {
+      res.setHeader('Retry-After', String(limit.retryAfter));
+      res.status(429).json({ error: limit.reason });
+      return;
+    }
     try {
       const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
       const now = Date.now();
@@ -124,25 +172,25 @@ module.exports = function handler(req, res) {
       const { day, month, year, hour } = getDateParts(now);
 
       if (refGroup !== 'Internal') {
-        inc(store.referrers, refGroup);
+        inc(store.referrers, refGroup, 20);
       } else if (!Object.keys(store.referrers).length) {
-        inc(store.referrers, 'Langsung');
+        inc(store.referrers, 'Langsung', 20);
       }
 
       store.total += 1;
-      inc(store.daily, day);
-      inc(store.monthly, month);
-      inc(store.yearly, year);
+      inc(store.daily, day, 365);
+      inc(store.monthly, month, 60);
+      inc(store.yearly, year, 20);
       if (!store.hourly[day]) store.hourly[day] = {};
-      inc(store.hourly[day], hour);
+      inc(store.hourly[day], hour, 24);
       // Keep only the last 3 days of hourly buckets in memory
       const dayKeys = Object.keys(store.hourly).sort();
       while (dayKeys.length > 3) {
         delete store.hourly[dayKeys.shift()];
       }
-      inc(store.pages, page);
-      inc(store.devices, device);
-      if (country) inc(store.countries, country);
+      inc(store.pages, page, 50);
+      inc(store.devices, device, 4);
+      if (country) inc(store.countries, country, 100);
 
       store.recentEvents.unshift({
         id: `${now}_${Math.random().toString(36).slice(2, 7)}`,

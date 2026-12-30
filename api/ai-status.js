@@ -45,6 +45,9 @@ module.exports = function handler(req, res) {
     keyLen: activeKey ? activeKey.length : 0
   };
 
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=60');
   if (typeof res.status === 'function' && typeof res.json === 'function') {
     res.status(200).json(payload);
     return;
