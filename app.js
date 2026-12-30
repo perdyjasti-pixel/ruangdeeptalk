@@ -271,6 +271,16 @@ function scrollChatBottom() {
   });
 }
 
+function scrollChatToElementTop(el, offset = 6) {
+  const log = document.getElementById('chatLog');
+  if (!log || !el) return;
+  requestAnimationFrame(() => {
+    const logRect = log.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    log.scrollTop = Math.max(0, log.scrollTop + (elRect.top - logRect.top) - offset);
+  });
+}
+
 const VOICE_TUNING = {
   cinta: { rate: 0.96, pitch: 1.04 },
   mimpi: { rate: 0.95, pitch: 0.94 },
@@ -447,17 +457,17 @@ function appendBotBubble(sender, text, detectedFacts = [], opts = {}) {
     copyBtn.addEventListener('click', () => copyText(text, 'Jawaban disalin!'));
   }
   log.appendChild(row);
-  scrollChatBottom();
+  if (opts.autoScroll !== false) scrollChatBottom();
   return { row, speakBtn };
 }
 
-function appendNoteBox(html) {
+function appendNoteBox(html, opts = {}) {
   const log = document.getElementById('chatLog');
   const box = document.createElement('div');
   box.className = 'note-box';
   box.innerHTML = html;
   log.appendChild(box);
-  scrollChatBottom();
+  if (opts.autoScroll !== false) scrollChatBottom();
 }
 
 function buildCardElement(card, comp, featured = false) {
@@ -642,8 +652,9 @@ async function handleUserQuery(rawText, vnMeta = null) {
   state.chatHistory.push({ role: 'assistant', text: replyText });
   if (state.chatHistory.length > 20) state.chatHistory = state.chatHistory.slice(-20);
 
-  appendBotBubble(comp.name, replyText, result.detectedFacts || [], { mode: result.mode, showCopy: true });
-  appendNoteBox(`📖 Tersimpan di <strong>Riwayat Obrolan</strong>.${vnMeta ? ' Rekaman suaramu bisa diputar ulang di gelembung VN di atas.' : ''}`);
+  const botMsg = appendBotBubble(comp.name, replyText, result.detectedFacts || [], { mode: result.mode, showCopy: true, autoScroll: false });
+  appendNoteBox(`📖 Tersimpan di <strong>Riwayat Obrolan</strong>.${vnMeta ? ' Rekaman suaramu bisa diputar ulang di gelembung VN di atas.' : ''}`, { autoScroll: false });
+  scrollChatToElementTop(botMsg.row, 8);
   const plainForDialog = replyText.replace(/\*\*/g, '').replace(/\n+/g, ' ').slice(0, 220);
   typeDialog(plainForDialog, true);
   playBlip(720, 0.05);
