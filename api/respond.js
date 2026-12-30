@@ -400,7 +400,7 @@ module.exports = async function handler(req, res) {
   if (result) {
     const out = {
       reply: result.reply,
-      detectedFacts: fallback.detectedFacts,
+      detectedFacts: (fallback.detectedFacts || []).filter(Boolean),
       mode: 'ai',
       provider: result.provider,
       model: result.model
@@ -419,7 +419,7 @@ module.exports = async function handler(req, res) {
   } else {
     sendJson(res, 200, {
       reply: fallback.reply,
-      detectedFacts: fallback.detectedFacts,
+      detectedFacts: (fallback.detectedFacts || []).filter(Boolean),
       mode: 'contextual',
       aiErrorCode
     });
