@@ -1,0 +1,13 @@
+rules_version = '2';
+
+// Security Rules for Ruang DeepTalk dedicated database (ruangdeeptalk-db).
+// Server-only access model: all direct unauthenticated client reads/writes are denied.
+// Public analytics should be served strictly through authenticated backend API routes.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

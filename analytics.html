@@ -637,31 +637,23 @@
       return combined.slice(0, 20);
     }
 
+    let lastSource = 'server-memory-realtime';
+
     async function loadRealStats() {
-      const local = readLocalStats();
-      let server = getEmptyStats();
+      let server = null;
+      let source = 'offline';
       try {
         const res = await fetch('/api/track', { cache: 'no-store' });
         if (res.ok) {
           const json = await res.json();
-          if (json && json.stats) server = { ...getEmptyStats(), ...json.stats };
+          if (json && json.stats) {
+            server = { ...getEmptyStats(), ...json.stats };
+            source = json.source || 'server-memory-realtime';
+          }
         }
       } catch {}
-
-      const merged = {
-        onlineNow: server.onlineNow || 0,
-        daily: mergeMaps(local.daily, server.daily),
-        monthly: mergeMaps(local.monthly, server.monthly),
-        yearly: mergeMaps(local.yearly, server.yearly),
-        hourlyToday: mergeMaps(local.hourlyToday, server.hourlyToday),
-        pages: mergeMaps(local.pages, server.pages),
-        referrers: mergeMaps(local.referrers, server.referrers),
-        devices: mergeMaps(local.devices, server.devices),
-        countries: mergeMaps({}, server.countries),
-        recentEvents: mergeRecentEvents(local.recentEvents, server.recentEvents)
-      };
-      merged.total = Object.values(merged.daily).reduce((s, n) => s + n, 0);
-      return merged;
+      lastSource = source;
+      return server || getEmptyStats();
     }
 
     function buildDemoStats() {
@@ -901,11 +893,17 @@
           toggleBtn.classList.add('active');
           renderDashboard(buildDemoStats());
         } else {
-          banner.className = 'mode-banner';
-          banner.innerHTML = '<strong>Mode Data Asli (Realtime):</strong> panel ini memperbarui otomatis tiap <strong>5 detik</strong> dari <code>/api/track</code> dan langsung sinkron instan antar-tab via <code>localStorage</code>. Catatan: memori server Vercel bersifat sementara saat instance restart; untuk riwayat global 100% permanen, gunakan <strong>Google Analytics 4</strong> gratis (<code>G-XXXXXXXXXX</code>).';
+          const data = await loadRealStats();
+          if (lastSource === 'redis-global-realtime') {
+            banner.className = 'mode-banner';
+            banner.innerHTML = '<strong>Mode Data Global Permanen (LIVE):</strong> menampilkan <strong>keseluruhan pengunjung dari semua HP, laptop, dan negara</strong> yang tersimpan permanen di database <code>Upstash Redis</code> (tidak pernah reset walau server restart).';
+          } else {
+            banner.className = 'mode-banner';
+            banner.innerHTML = '<strong>Perhatian — Database Permanen Belum Terhubung:</strong> saat ini data masih di memori sementara server Vercel (bisa reset saat server restart). Sambungkan <strong>Upstash Redis (Gratis)</strong> di <em>Vercel → Storage</em> agar <strong>semua pengunjung dari perangkat lain tersimpan permanen</strong>!';
+          }
           toggleBtn.textContent = 'Lihat Simulasi';
           toggleBtn.classList.remove('active');
-          renderDashboard(await loadRealStats());
+          renderDashboard(data);
         }
       } finally {
         isFetching = false;
