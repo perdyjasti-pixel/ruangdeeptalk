@@ -378,19 +378,19 @@
           <h1>Presentasi Analisis Pengunjung</h1>
           <span id="livePill" class="live-pill">
             <span class="live-dot"></span>
-            <span id="livePillText">LIVE REALTIME</span>
+            <span id="livePillText">DATA GLOBAL</span>
           </span>
         </div>
-        <p>Pantau kunjungan situs <strong>www.ruangdeeptalk.my.id</strong> secara langsung (realtime) per jam, harian, bulanan, dan tahunan lengkap dengan jumlah pengunjung online &amp; aktivitas terbaru.</p>
+        <p>Pantau jumlah pengunjung yang masuk ke <strong>www.ruangdeeptalk.my.id</strong> secara permanen per jam, harian, bulanan, dan tahunan.</p>
         <div class="live-meta">
           <span>🕒 Diperbarui: <strong id="lastUpdatedText">-</strong></span>
-          <span>⏱ Refresh otomatis: <strong id="countdownText">5 dtk</strong></span>
+          <span>🔄 Pembaruan: <strong id="countdownText">Otomatis tiap 1 mnt</strong></span>
           <span>📅 Tanggal WIB: <strong id="wibDateText">-</strong></span>
         </div>
       </section>
 
       <div id="modeBanner" class="mode-banner">
-        <strong>Mode Data Asli (Realtime):</strong> panel ini memperbarui otomatis tiap <strong>5 detik</strong> dari <code>/api/track</code> dan langsung sinkron instan antar-tab via <code>localStorage</code>. Catatan: memori server Vercel bersifat sementara saat instance restart; untuk riwayat global 100% permanen, kamu bisa tambahkan <strong>Google Analytics 4</strong> gratis (<code>G-XXXXXXXXXX</code>).
+        <strong>Mode Data Global Permanen:</strong> menampilkan seluruh pengunjung yang masuk dari semua HP, laptop, dan negara yang tersimpan permanen di <code>Upstash Redis</code>.
       </div>
 
       <section class="toolbar" aria-label="Kontrol periode dan data">
@@ -401,7 +401,7 @@
           <button type="button" class="tab-btn" data-period="yearly">Tahunan</button>
         </div>
         <div class="tab-group">
-          <button type="button" id="btnToggleLive" class="action-btn ghost">⏸ Jeda LIVE</button>
+          <button type="button" id="btnToggleLive" class="action-btn ghost">⏸ Jeda Auto</button>
           <button type="button" id="btnToggleMode" class="tab-btn demo" title="Beralih antara Data Asli dan Contoh Simulasi">Lihat Simulasi</button>
           <button type="button" id="btnRefresh" class="action-btn ghost">↻ Refresh</button>
           <button type="button" id="btnExportCsv" class="action-btn">⬇ Export CSV</button>
@@ -504,7 +504,7 @@
 
   <script>
     const STORE_KEY = 'rd_analytics_v1';
-    const POLL_SECONDS = 5;
+    const POLL_SECONDS = 60;
     let currentPeriod = 'daily';
     let isDemoMode = false;
     let liveActive = true;
@@ -919,14 +919,14 @@
       const cdText = document.getElementById('countdownText');
       if (liveActive) {
         pill.classList.remove('paused');
-        pillText.textContent = isDemoMode ? 'LIVE (SIMULASI)' : 'LIVE REALTIME';
-        toggleLive.textContent = '⏸ Jeda LIVE';
-        cdText.textContent = `${countdown} dtk`;
+        pillText.textContent = isDemoMode ? 'SIMULASI' : 'DATA GLOBAL';
+        toggleLive.textContent = '⏸ Jeda Auto';
+        cdText.textContent = 'Otomatis tiap 1 mnt';
       } else {
         pill.classList.add('paused');
-        pillText.textContent = 'DIJEDA';
-        toggleLive.textContent = '▶ Lanjut LIVE';
-        cdText.textContent = 'dijeda';
+        pillText.textContent = 'MANUAL';
+        toggleLive.textContent = '▶ Auto 1 mnt';
+        cdText.textContent = 'Manual (klik Refresh)';
       }
     }
 
@@ -968,30 +968,18 @@
 
     document.getElementById('btnToggleLive').addEventListener('click', () => {
       liveActive = !liveActive;
-      countdown = POLL_SECONDS;
       updateLiveUi();
     });
 
     document.getElementById('btnRefresh').addEventListener('click', refresh);
     document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
 
-    // Instant cross-tab sync when user opens another page on the same browser
-    window.addEventListener('storage', (e) => {
-      if (e.key === STORE_KEY && !isDemoMode) {
-        refresh();
-      }
-    });
-
-    // Realtime 1-second tick for countdown & auto-refresh every 5 seconds
+    // Calm background sync every 60 seconds (no per-second ticking)
     setInterval(() => {
-      if (!liveActive || document.visibilityState !== 'visible') return;
-      countdown -= 1;
-      if (countdown <= 0) {
+      if (liveActive && document.visibilityState === 'visible') {
         refresh();
-      } else {
-        updateLiveUi();
       }
-    }, 1000);
+    }, POLL_SECONDS * 1000);
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && liveActive) {

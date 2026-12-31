@@ -134,9 +134,28 @@
     } catch {}
   }
 
+  function shouldRecordVisit(pageKey) {
+    const WINDOW_MS = 30 * 60 * 1000;
+    const now = Date.now();
+    try {
+      const raw = sessionStorage.getItem('rd_visited_pages_v1');
+      const map = raw ? JSON.parse(raw) : {};
+      if (map[pageKey] && (now - Number(map[pageKey])) < WINDOW_MS) {
+        return false;
+      }
+      map[pageKey] = now;
+      sessionStorage.setItem('rd_visited_pages_v1', JSON.stringify(map));
+      return true;
+    } catch {
+      return true;
+    }
+  }
+
   // Don't count visits to analytics dashboard itself as public page traffic
   const page = normalizePage(window.location.pathname);
   if (page === '/analytics.html' || page === '/analytics') return;
+
+  if (!shouldRecordVisit(page)) return;
 
   const ref = document.referrer || '';
   const device = isMobileDevice() ? 'Mobile' : 'Desktop';
@@ -144,11 +163,4 @@
 
   recordLocal(page, ref, device);
   sendEvent({ type: 'visit', sid, page, referrer: ref, device });
-
-  // Realtime heartbeat while visitor is actively viewing the site
-  setInterval(() => {
-    if (document.visibilityState === 'visible') {
-      sendEvent({ type: 'heartbeat', sid, page, device });
-    }
-  }, HEARTBEAT_MS);
 })();
